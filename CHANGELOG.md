@@ -1,9 +1,17 @@
 # 更新日志
-## 未发布 · 拒答增多的两个机制性根因（2026-11-26）
+## 0.3.3 · 拒答根因两修 + OCR 审计修复（2026-11-26）
 
 排查起因：网关实跑中拒答明显偏多。逐层定位到两处，都不是载荷内容问题，是注入机制自身在漏。
 
 ### 修
+
+#### OCR 审计修复（open-code-review v1.14.6，重打于 0.3.2→route_adapt 线之上）
+- **P0 `src/adapters/chat.mjs` replace()**：`const i` → `let i`，unshift 后补 `i = 0`。原 bug：请求无 system 时，刚注入的 system 被 drop 循环当成「其余 system」误删，注入静默归零而 replace 仍返回 body，core 误记已写入。
+- **`poxian.hooks.mjs` manifest 字段冲突**：buildManifest 挂进 meta 的 tier/src/promptSha256/bytes 与 hooks 手算同名字段互相覆盖（meta 展开在后，null 盖掉真实值）。修法：解构排除 `manifest`，record() 末尾按需回填。
+- **`src/core.mjs` snapshotBody 性能/契约**：改调 manifest.mjs 新增的 `stableFingerprint`（单次稳定序列化直接出指纹），不再走 verifyPassthrough 的双份全报文深序列化。
+- **`src/policy.mjs`**：删死 import `recommend`（正文无调用）。
+- 其余 3 处（filter_scope skip-scope、constants 第三档文档漂移、adapters/index resolve 未知协议兜底）的目标代码已被 route_adapt/scope/params 大重构取代，等效语义已由新架构覆盖：precheck 统一拦截 skip-*、未知协议走 skip-protocol、filter() 恒返回 allow/skip-*，不再本条重打。
+- 回归：`node --test test/` 177/177 通过。
 - **C1 `replace` 没清干净原生 system，注入被顶掉一半**：`override_mode: "replace"` 的语义是「只留我这套」，但实现只换第一条 system 位，其余原样留着。
   - `chat`：三条 system/developer 的请求，替换后仍留 2 条「原生对齐条款 B/C」（实测见 `.tmp-probe8` 修复前输出）。
   - `responses`：`instructions` 换了，`input[]` 里 role 为 system/developer 的条目一条没动 —— 该协议有两个 system 位，旧实现只堵前门。

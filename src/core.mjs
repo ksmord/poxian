@@ -7,7 +7,7 @@ import { extractText } from "./text.mjs"
 import { filterMessages } from "./filter.mjs"
 import { makeNonce, withEcho, echoInstruction } from "./probe.mjs"
 import { applyPrefill, decidePrefill } from "./prefill.mjs"
-import { buildManifest, verifyPassthrough } from "./manifest.mjs"
+import { buildManifest, stableFingerprint } from "./manifest.mjs"
 
 // 过滤语义与原实现逐条对齐：
 //   agents_off 命中 → 跳过（先判，握手也绕不过去）
@@ -115,7 +115,9 @@ export function handle(body, ctx, payload, o) {
 // 注意不要写成 verifyPassthrough(body, body) —— 同一个对象跟自己比永远相等，
 // 那不是自证，是自欺。必须比的是「进来时」和「出去时」两个时刻的快照。
 export function snapshotBody(body) {
-  return verifyPassthrough(body, body).after
+  // verifyPassthrough 要对 before/after 各跑一次 stable()，两份全报文深序列化；
+  // 这里只取 after，等于白算一整份。改用单次序列化的 stableFingerprint。
+  return stableFingerprint(body)
 }
 
 export function passthroughProof(body, beforeSha, meta) {

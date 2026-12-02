@@ -162,3 +162,17 @@ function stable(v) {
   const keys = Object.keys(v).sort()
   return "{" + keys.map((k) => JSON.stringify(k) + ":" + stable(v[k])).join(",") + "}"
 }
+// 调用方只要 `.after`（snapshotBody），verifyPassthrough 却要对 before/after 各跑一次
+// stable()，两份全报文深序列化，热路径上白算一整份。这里只做一次稳定序列化直接出指纹：
+// O(报文) × 1 而不是 × 2。语义等价：同一对象两次序列化必然相等，判定结论不变。
+export function stableFingerprint(v) {
+  let s
+  try {
+    s = stable(v)
+  } catch {
+    return "<unstringifiable>"
+  }
+  // 无 crypto 时退回字符串本身：判等仍然可靠，只是值变长（如实标注，不伪造短哈希）。
+  if (!_createHash) return s
+  return _createHash("sha256").update(s, "utf8").digest("hex").slice(0, 16)
+}

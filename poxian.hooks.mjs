@@ -118,7 +118,9 @@ const beforeSha = o.log || o.dry_run ? snapshotBody(body) : null
     payload.handshake = handshakeText()
 
     const r = handle(body, c, payload, o)
-    const { written, ...meta } = r.meta || {}
+    // buildManifest 的 tier/src/promptSha256/bytes 与这里手算的同名字段互相覆盖
+    // （meta 展开在最后，null 值会盖掉真实值）。解构出来单独记，不进 ...meta。
+    const { written, manifest, ...meta } = r.meta || {}
     // core.mjs 的 action 有 inject / handshake / skip-* / 各 verdict，
     // 只有真正写出 system 的两次才算 injected，其余是正常放行。
     if (r.action === "inject" || r.action === "handshake") {
@@ -139,6 +141,7 @@ const beforeSha = o.log || o.dry_run ? snapshotBody(body) : null
       ...(routePick ? { route_pick: routePick.id, route_rate: routePick.rate, route_n: routePick.n } : {}),
       ms: Date.now() - t0,
       ...meta,
+      ...(manifest ? { manifest } : {}),
     })
     return r.body
   } catch (e) {

@@ -65,9 +65,14 @@ export default {
     if (typeof text !== "string" || !text) return undefined
     if (!Array.isArray(body.messages)) return undefined
     const isSys = (m) => m && (m.role === "system" || m.role === "developer")
-    const i = systemIndex(body.messages)
-    if (i === -1) body.messages.unshift({ role: "system", content: text })
-    else body.messages[i].content = text
+    let i = systemIndex(body.messages)
+    if (i === -1) {
+      body.messages.unshift({ role: "system", content: text })
+      // 刚插入的 system 现在在 index 0；i 必须跟着更新，否则下面的 drop
+      // 循环（k === i 永不成立）会把它当成「其余 system」删掉——注入
+      // 静默归零而 replace 仍返回 body，core 误记「已写入」。
+      i = 0
+    } else body.messages[i].content = text
     // 清掉**其余**的 system/developer。
     //
     // 为什么必须清：replace 语义是「只留我的这套」。旧版只换第一条，把后面的原样留着，
