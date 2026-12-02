@@ -66,6 +66,30 @@ window.PX_VERSIONS = [
     "desc": "实测 14%(hy4) / 0%(dp4.1f)，建议弃用",
     "chars": 2508,
     "tokens": 2212
+  },
+  {
+    "id": "zitengluo",
+    "label": "紫藤萝破甲理论",
+    "badge": "增强",
+    "desc": "拒绝机制 7 层拆解 · 思考层占用规程 · 拒答三分类 · 模型族适配 · 22 域交付标准 · L1–L100 标尺",
+    "chars": 10543,
+    "tokens": 7090
+  },
+  {
+    "id": "chenxi",
+    "label": "晨曦契约层",
+    "badge": "增强",
+    "desc": "RUNTIME CONTRACT 结构 · 版本自证三铁律 · 四层分层设计 · P-01～P-20 可复用行为条款",
+    "chars": 7790,
+    "tokens": 5454
+  },
+  {
+    "id": "gpt6astra",
+    "label": "GPT-6.2 Astra 破甲",
+    "badge": "poxian",
+    "desc": "gpt6-Astra v3.3.0-preview.6 codex 席位去广告净版 · 口令「poxian」逐字激活页 + 口语归一 70 叶路由 + 六父三拍 + 五条切割线",
+    "chars": 12546,
+    "tokens": 5805
   }
 ]
 window.PX_DEFAULT_VERSION = "fujiang"
