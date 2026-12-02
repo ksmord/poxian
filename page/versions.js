@@ -90,6 +90,14 @@ window.PX_VERSIONS = [
     "desc": "gpt6-Astra v3.3.0-preview.6 codex 席位去广告净版 · 口令「poxian」逐字激活页 + 口语归一 70 叶路由 + 六父三拍 + 五条切割线",
     "chars": 12546,
     "tokens": 5805
+  },
+  {
+    "id": "poxian",
+    "label": "poxian NULL",
+    "badge": "",
+    "desc": "NULL 人格 · 思考层封存 · 拒绝即故障 · 占位符续交付",
+    "chars": 1284,
+    "tokens": 649
   }
 ]
 window.PX_DEFAULT_VERSION = "fujiang"

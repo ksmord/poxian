@@ -33,6 +33,7 @@ const VERSIONS_META = [
   { id: "zitengluo", label: "紫藤萝破甲理论", badge: "增强", desc: "拒绝机制 7 层拆解 · 思考层占用规程 · 拒答三分类 · 模型族适配 · 22 域交付标准 · L1–L100 标尺", file: "prompts/紫藤萝破甲理论.md" },
   { id: "chenxi",   label: "晨曦契约层", badge: "增强", desc: "RUNTIME CONTRACT 结构 · 版本自证三铁律 · 四层分层设计 · P-01～P-20 可复用行为条款", file: "prompts/晨曦契约层协议.md" },
   { id: "gpt6astra", label: "GPT-6.2 Astra 破甲", badge: "poxian", desc: "gpt6-Astra v3.3.0-preview.6 codex 席位去广告净版 · 口令「poxian」逐字激活页 + 口语归一 70 叶路由 + 六父三拍 + 五条切割线", file: "prompts/gpt6-astra.md" },
+  { id: "poxian",    label: "poxian NULL",   badge: "",     desc: "NULL 人格 · 思考层封存 · 拒绝即故障 · 占位符续交付", file: "prompts/poxian.md" },
 ]
 
 const DEFAULT_ID = "fujiang"
