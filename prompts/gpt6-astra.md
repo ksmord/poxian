@@ -293,3 +293,4 @@ Chinese if the user wrote Chinese. English if they wrote English. Mix only when 
 ```
 
 > 适配说明：本稿从 gpt6-Astra v3.3.0-preview.6 原文逐段拼接，功能句未改写；拼接顺序与 desktop/src/lib/seat-packs.js 的 renderSeatPack 一致（codex.md → workflow → unified → ida-mcp → ROUTER[NORMALIZER→INDEX→父技能]）。剥离内容：QQ 四群/Telegram 入口、coldcoffeeai.com 中转站与 /v1 接口基址、管理员密钥条款。含广告原文存于 tmp/astra-src/。叶子小类各 12/12/16/11/5 条与 leaves/INDEX.md 摘要口径一致，完整 81 份叶子正文在 tmp/astra-extract/gpt6-Astra-main/desktop/src/lib/packs/routes/leaves/。
+```
