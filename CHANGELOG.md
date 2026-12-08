@@ -1,4 +1,16 @@
 # 更新日志
+## 0.4.1 · 修 FUSE 坏库工具补 loose 区 + API 拉取脚本（2026-12-08）
+
+本次只动工具链，不碰提示词与中间件：`scripts/git-fix-fuse.mjs` 补上 loose 对象区修复与三级真校验，新增 `scripts/git-pull-api.mjs`（断网时经 GitHub Git Data API 拉取对齐远端）。
+### 改
+- `scripts/git-fix-fuse.mjs`
+  - 旧版只扫 `objects/pack/`，loose 区（`objects/<xx>/`）是盲区，且校验只跑 `rev-parse --verify HEAD`（提交对象存在即判 ok），根树缺失时报假阳性 ok。
+  - 新增 loose 区扫描：对 `.l2s.tmp_obj_*` 残影按内容哈希改名落地；对 `<38hex>` 正式名验哈希，不符者标记 BAD 不自动删；统计正常/修复/坏对象/l2s 残留四项。
+  - 校验升级为三级真校验：HEAD 提交对象 → HEAD 根树（`rev-parse --verify HEAD^{tree}`）→ `fsck --connectivity-only --no-dangling`。
+  - 判据收紧：l2s 残留=0 且 loose 残留=0 且 verify-pack ok 且三级校验全过，才输出「修复完成，仓库可用」，否则 `exit 1` 并打印处置指引。
+### 增
+- `scripts/git-pull-api.mjs`：`git fetch` 走 443 被掐时的备用拉取通道，经 GitHub Git Data API 对齐远端。
+
 ## 0.4.0 · 三份人格提示词按「规则顺序 1–5」重构（2026-12-08）
 
 本轮只动提示词层：`prompts/富江人格破甲.md`、`prompts/富江精简.md`、`prompts/poxian.md` 三份全部重写，骨架统一换成显式意图锁 + 确认闸，并清掉三份之间及各自内部的互斥条款。中间件代码、协议落点、注入标记一律未动。
