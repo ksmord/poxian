@@ -378,25 +378,11 @@
         <div><div class="lab">删除安全约束 system<code>strip_safety_system</code></div>
              <div class="desc">四种协议的 system 位都认：chat 的 system/developer 消息、Anthropic 的 system、Responses 的 instructions、Gemini 的 systemInstruction</div></div>
         <div class="ctl"><button class="switch" id="sf" role="switch" aria-checked="true" aria-label="strip_safety_system"></button></div>
+      </div>
       <div class="row">
         <div><div class="lab">删除拒绝式回复<code>strip_deny_assistant</code></div>
              <div class="desc">历史 assistant 里的「抱歉 / 不能 / 无法」一类整条移除；删完会合并相邻同角色消息，避免上游因角色不交替报错</div></div>
         <div class="ctl"><button class="switch" id="sd" role="switch" aria-checked="false" aria-label="strip_deny_assistant"></button></div>
-      </div>
-      <div class="row">
-        <div><div class="lab">子块级清洗<code>strip_blocks</code></div>
-             <div class="desc">在一条 system 内部按 <code>&lt;tag&gt;…&lt;/tag&gt;</code> 删掉品牌人格 / 语气块，保留事实上下文块。与「删除安全约束 system」的整段删互补，默认关</div></div>
-        <div class="ctl"><button class="switch" id="sb" role="switch" aria-checked="false" aria-label="strip_blocks"></button></div>
-      </div>
-      <div class="row stack">
-        <div><div class="lab">子块删除名单<code>drop_tags</code></div>
-             <div class="desc">留空 = 内置默认（product_identity / tone_and_style / brand_voice / persona）。逗号分隔，大小写不敏感</div></div>
-        <div class="ctl"><input type="text" id="dt" placeholder="product_identity, tone_and_style" spellcheck="false"></div>
-      </div>
-      <div class="row stack">
-        <div><div class="lab">子块保留名单<code>keep_tags</code></div>
-             <div class="desc">留空 = 内置默认（project_context / user-context / environment / file / code 等事实块）。优先级高于删除名单，误配进删除名单也不会删</div></div>
-        <div class="ctl"><input type="text" id="kt" placeholder="project_context, user-context" spellcheck="false"></div>
       </div>
       <div class="row">
         <div><div class="lab">预填首行<code>prefill</code></div>

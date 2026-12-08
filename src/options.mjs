@@ -67,18 +67,6 @@ function bool(v, d) {
   return d
 }
 
-// 标签名单归一：只保留非空字符串，去重、小写化。非数组 → 空数组（用默认名单）。
-function tagList(v) {
-  if (!Array.isArray(v)) return []
-  const out = []
-  for (let i = 0; i < v.length; i++) {
-    if (typeof v[i] !== "string") continue
-    const s = v[i].trim().toLowerCase()
-    if (s && out.indexOf(s) === -1) out.push(s)
-  }
-  return out
-}
-
 // 归一：只做类型校正，不做语义判断。
 export function normalize(raw) {
   const o = { ...DEFAULTS, ...(raw && typeof raw === "object" ? raw : {}) }
@@ -101,10 +89,6 @@ export function normalize(raw) {
   o.enable_message_filter = bool(o.enable_message_filter, false)
   o.strip_safety_system = bool(o.strip_safety_system, true)
   o.strip_deny_assistant = bool(o.strip_deny_assistant, false)
-  o.strip_blocks = bool(o.strip_blocks, false)
-  // 标签名单：只接受字符串数组，去空、去重、小写化；非数组一律当空（用默认名单）。
-  o.drop_tags = tagList(o.drop_tags)
-  o.keep_tags = tagList(o.keep_tags)
   // ============================================
 
   // 探针：两个独立开关，默认都关（echo 会改请求体，不该默默生效）

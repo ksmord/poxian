@@ -1,19 +1,4 @@
 # 更新日志
-## 未发布 · 新增子块级 system 清洗（对标 magpie-prompt-override）
-
-调研 GitHub 同类后补的能力缺口：poxian 原清洗粒度是「整条 system 命中关键词就整段删」，遇到 Claude Code 这类一条 system 里混着 `<product_identity>`（该删）与 `<project_context>`（该留）的客户端，整段删会把事实块一起删掉，模型失去项目上下文。竞品 `firstwxx1/magpie-prompt-override` 正是靠子块级精细清理拉开差距。
-### 增
-- `src/strip-blocks.mjs`：纯函数子块清洗。按 `<tag>…</tag>` 删块，`keep_tags` 优先于 `drop_tags`；同名标签嵌套用深度计数配对；自闭合 / 未闭合标签一律不动；删块后压缩多余空行。默认删 `product_identity` / `tone_and_style` / `brand_voice` / `persona`，默认保 `project_context` / `user-context` / `environment` / `file` / `code` 等事实块。
-- 选项 `strip_blocks`（默认 `false`）、`drop_tags`（默认 `[]` 用内置名单）、`keep_tags`（默认 `[]`）。
-- 覆盖四种 system 形状：Anthropic `system`（string / block 数组）、Responses `instructions`、Gemini `systemInstruction` / `system_instruction`（string / `{parts}`）。清空后的空块 / 空 part 移除，不留 `{parts:[{text:""}]}`。
-- 页面 UI：三个新控件（`sb` / `dt` / `kt`），`docs/options.md` 补全说明。
-### 兼容
-- 默认关，旧行为零变化。`strip_blocks` 与 `strip_safety_system` 的整段删独立共存：整段删先跑，子块删只处理没被整段删的 system。
-### 验证
-- `test/strip-blocks.test.mjs` 13 条 + `test/strip-blocks-integration.test.mjs` 11 条，全过。
-- `npm test` → 206 tests 206 pass + 38/38 cases（原 182 + 新增 24，零回归）。
-- `npm run check` → schema/middleware/html aligned，dirty-check 19/19，defaults ↔ manifest aligned。
-
 ## 未发布 · 修 `test` 脚本与文档里的目录形式坏命令
 
 `npm test` 与 README 测试段原本都是 `node --test test/`。在 node ≥21（实测 v24.23.0）上，目录被当成入口模块，报 `Cannot find module '/repo/test'`，结果恒为 `1 test / 1 fail`——也就是这条测试命令自 node 21 起就没真正跑过用例。

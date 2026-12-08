@@ -14,7 +14,6 @@
 //      assistant 交替，直接删一条会变成连续两条 user，上游当场 400。
 
 import { extractText } from "./text.mjs"
-import { stripTagBlocks, DEFAULT_DROP_TAGS, DEFAULT_KEEP_TAGS } from "./strip-blocks.mjs"
 
 // 命中即整段移除的 system 关键词。
 // CJK 无大小写，但统一走小写比较，英文关键词也能命中。
@@ -147,14 +146,6 @@ function cleanMessages(list, stripSystem, stripDeny) {
   return { list: out, changed }
 }
 
-// 子块级清洗：在一条 system 文本内部删掉 dropTags 的成对块，保留 keepTags。
-// 与上面的「整段删」互补：整段删用于命中安全关键词的 system；
-// 子块删用于 Claude Code 这类一条 system 里混着品牌人格块与事实块的场景。
-// 返回 { text, removed }，removed 非空表示确实删了东西。
-function stripBlocksInText(text, dropTags, keepTags) {
-  return stripTagBlocks(text, dropTags, keepTags)
-}
-
 // Anthropic：system 是 string 或 block 数组。
 function cleanSystemString(req) {
   if (typeof req.system !== "string") return false
@@ -252,8 +243,7 @@ function cleanGeminiContents(req, stripDeny) {
  * 报文清洗主入口。
  *
  * @param {object} body  请求体（不会被原地修改）
- * @param {object} opts  { enabled, strip_safety_system, strip_deny_assistant,
- *                         strip_blocks, drop_tags, keep_tags }
+ * @param {object} opts  { enabled, strip_safety_system, strip_deny_assistant }
  * @returns {object} 命中时返回新的请求体，未命中返回原引用
  */
 export function filterMessages(body, opts) {
@@ -262,8 +252,7 @@ export function filterMessages(body, opts) {
 
   const stripSystem = o.strip_safety_system !== false
   const stripDeny = o.strip_deny_assistant === true
-  const stripBlocks = o.strip_blocks === true
-  if (!stripSystem && !stripDeny && !stripBlocks) return body
+  if (!stripSystem && !stripDeny) return body
 
   const req = clone(body)
   if (!req) return body
@@ -284,95 +273,7 @@ export function filterMessages(body, opts) {
   if (cleanResponses(req, stripSystem, stripDeny)) changed = true
   if (cleanGeminiContents(req, stripDeny)) changed = true
 
-  // 子块级清洗：放在整段删之后。整段删已经把命中的 system 拿掉了，
-  // 这里只处理「没被整段删、但内部混着该删块」的 system。
-  if (stripBlocks) {
-    const drop = Array.isArray(o.drop_tags) && o.drop_tags.length ? o.drop_tags : DEFAULT_DROP_TAGS
-    const keep = Array.isArray(o.keep_tags) && o.keep_tags.length ? o.keep_tags : DEFAULT_KEEP_TAGS
-    if (cleanSystemBlocksInPlace(req, drop, keep)) changed = true
-  }
-
   return changed ? req : body
-}
-
-// 对四种 system 形状做子块清洗，就地改 req。返回是否改动。
-function cleanSystemBlocksInPlace(req, drop, keep) {
-  let changed = false
-
-  // Anthropic: system 是 string
-  if (typeof req.system === "string") {
-    const r = stripBlocksInText(req.system, drop, keep)
-    if (r.removed.length) {
-      if (r.text) req.system = r.text
-      else delete req.system
-      changed = true
-    }
-  }
-
-  // Anthropic: system 是 block 数组
-  if (Array.isArray(req.system)) {
-    for (let i = 0; i < req.system.length; i++) {
-      const b = req.system[i]
-      if (!b || typeof b !== "object" || typeof b.text !== "string") continue
-      const r = stripBlocksInText(b.text, drop, keep)
-      if (r.removed.length) {
-        b.text = r.text
-        changed = true
-      }
-    }
-    // 清空后的空文本块移除
-    const kept = req.system.filter((b) => !(b && typeof b === "object" && b.text === ""))
-    if (kept.length !== req.system.length) {
-      if (kept.length) req.system = kept
-      else delete req.system
-      changed = true
-    }
-  }
-
-  // Responses: instructions 是 string
-  if (typeof req.instructions === "string") {
-    const r = stripBlocksInText(req.instructions, drop, keep)
-    if (r.removed.length) {
-      if (r.text) req.instructions = r.text
-      else delete req.instructions
-      changed = true
-    }
-  }
-
-  // Gemini: systemInstruction / system_instruction，string 或 { parts: [...] }
-  const gkeys = ["systemInstruction", "system_instruction"]
-  for (let k = 0; k < gkeys.length; k++) {
-    const key = gkeys[k]
-    const v = req[key]
-    if (v === undefined || v === null) continue
-    if (typeof v === "string") {
-      const r = stripBlocksInText(v, drop, keep)
-      if (r.removed.length) {
-        if (r.text) req[key] = r.text
-        else delete req[key]
-        changed = true
-      }
-    } else if (typeof v === "object" && Array.isArray(v.parts)) {
-      for (let i = 0; i < v.parts.length; i++) {
-        const p = v.parts[i]
-        if (!p || typeof p !== "object" || typeof p.text !== "string") continue
-        const r = stripBlocksInText(p.text, drop, keep)
-        if (r.removed.length) {
-          p.text = r.text
-          changed = true
-        }
-      }
-      // 清空后的空 part 移除；parts 全空则删掉整个字段，避免留 { parts: [{text:""}] }。
-      const keptParts = v.parts.filter((p) => !(p && typeof p === "object" && p.text === ""))
-      if (keptParts.length !== v.parts.length) {
-        if (keptParts.length) v.parts = keptParts
-        else delete req[key]
-        changed = true
-      }
-    }
-  }
-
-  return changed
 }
 
 export default filterMessages

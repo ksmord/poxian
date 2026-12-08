@@ -282,9 +282,6 @@ function applyFilter(body, o) {
     enabled: true,
     strip_safety_system: o.strip_safety_system,
     strip_deny_assistant: o.strip_deny_assistant,
-    strip_blocks: o.strip_blocks,
-    drop_tags: o.drop_tags,
-    keep_tags: o.keep_tags,
   })
 
   return next === body ? { body, changed: false } : { body: next, changed: true }
