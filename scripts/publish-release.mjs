@@ -3,13 +3,16 @@
 // 用法：GITHUB_TOKEN=xxx npm run release
 //       npm run release -- --draft        存为草稿
 //       npm run release -- --notes-only   只更新 Release 正文，不动 tag（补发历史版本用）
+//       npm run release -- --no-verify    跳过发布前的 build+check 闸门
+//       npm run release -- --dry-run      只打印将要做的事，不写远端
 //       POXIAN_VERSION=0.2.4 npm run release -- --notes-only
 //
-// 四步：
+// 步骤：
+//   0. 发布前闸门：npm run build → npm run check，任一失败即中止（notes-only / --no-verify 跳过）
 //   1. 读 package.json version（或 POXIAN_VERSION）与 CHANGELOG 里该版本的段落
-//   2. 本地 tag 不存在就建 annotated tag
-//   3. tag 推到 origin
-//   4. Release 不存在就用该 tag 建；已存在则只更新标题与正文
+//   2. 经 GitHub API 建 annotated tag（/git/tags + /git/refs），指向远端 main 当前提交
+//      —— 不用 `git push`：本环境 push 到 github.com:443 常被掐断，api.github.com 可通
+//   3. Release 不存在就用该 tag 建；已存在则只更新标题与正文
 
 import { execFileSync } from "node:child_process"
 import { readFileSync } from "node:fs"
@@ -31,6 +34,28 @@ if (!token) die("缺少 GITHUB_TOKEN")
 const args = process.argv.slice(2)
 const draft = args.includes("--draft")
 const notesOnly = args.includes("--notes-only")
+const noVerify = args.includes("--no-verify")
+const dryRun = args.includes("--dry-run")
+
+// ---- 发布前闸门：与 push-api.mjs 同口径（build → check），任一非零即中止 ----
+function runStep(npmScript) {
+  process.stdout.write(`▸ verify: npm run ${npmScript} … `)
+  try {
+    execFileSync("npm", ["run", "-s", npmScript], { cwd: ROOT, encoding: "utf8", stdio: "pipe" })
+    console.log("ok")
+  } catch (e) {
+    console.log("FAILED")
+    const out = (e.stdout || "") + (e.stderr || "")
+    die(`发布前校验失败于 \`npm run ${npmScript}\`（用 --no-verify 可跳过）：\n${out.trim().slice(-1200)}`)
+  }
+}
+
+if (!noVerify && !notesOnly) {
+  runStep("build")
+  runStep("check")
+} else {
+  console.log(`▸ 跳过发布前校验（${noVerify ? "--no-verify" : "notes-only 只更新正文"}）`)
+}
 
 const changelog = readFileSync(path.join(ROOT, "CHANGELOG.md"), "utf8")
 const section = pickSection(changelog, version)
@@ -49,25 +74,6 @@ const body = [
   .filter(Boolean)
   .join("\n")
 
-function git(...a) {
-  return execFileSync("git", a, { cwd: ROOT, encoding: "utf8" }).trim()
-}
-
-if (!notesOnly) {
-  let hasTag = true
-  try {
-    git("rev-parse", "-q", "--verify", `refs/tags/${tag}`)
-  } catch {
-    hasTag = false
-  }
-  if (!hasTag) {
-    git("tag", "-a", tag, "-m", `poxian ${version}`)
-    console.log(`✓ 建 tag ${tag}`)
-  }
-  git("push", "origin", tag)
-  console.log(`✓ tag ${tag} 已推送`)
-}
-
 async function api(method, url, payload, allow404 = false) {
   const res = await fetch(`https://api.github.com${url}`, {
     method,
@@ -85,25 +91,51 @@ async function api(method, url, payload, allow404 = false) {
   return text ? JSON.parse(text) : null
 }
 
-const existing = await api("GET", `/repos/${owner}/${repo}/releases/tags/${tag}`, undefined, true)
-if (existing && existing.id) {
-  const updated = await api("PATCH", `/repos/${owner}/${repo}/releases/${existing.id}`, {
-    name: title,
-    body,
-    draft,
-    prerelease: false,
-  })
-  console.log(`✓ 已有 Release，已更新: ${updated.html_url}`)
+// 2. 打 tag（API）：取远端 main 当前提交作 target，已有同名 tag 就复用。
+if (dryRun) {
+  console.log(`▸ dry-run：将建 tag ${tag} 指向远端 main 当前提交（不写远端）`)
+} else if (!notesOnly) {
+  const mainRef = await api("GET", `/repos/${owner}/${repo}/git/refs/heads/main`)
+  const targetSha = mainRef.object.sha
+  const existingTag = await api("GET", `/repos/${owner}/${repo}/git/refs/tags/${tag}`, undefined, true)
+  if (existingTag && existingTag.object) {
+    console.log(`✓ tag ${tag} 已存在，复用（${existingTag.object.sha.slice(0, 12)}）`)
+  } else {
+    const tagObj = await api("POST", `/repos/${owner}/${repo}/git/tags`, {
+      tag,
+      message: `poxian ${version}`,
+      object: targetSha,
+      type: "commit",
+    })
+    await api("POST", `/repos/${owner}/${repo}/git/refs`, { ref: `refs/tags/${tag}`, sha: tagObj.sha })
+    console.log(`✓ 建 tag ${tag} → ${targetSha.slice(0, 12)}（API）`)
+  }
+}
+
+// 3. Release：不存在则建，存在则更新标题与正文。
+if (dryRun) {
+  console.log(`▸ dry-run：将创建/更新 Release ${tag}，标题「${title}」，正文 ${body.length} 字符`)
 } else {
-  const created = await api("POST", `/repos/${owner}/${repo}/releases`, {
-    tag_name: tag,
-    target_commitish: "main",
-    name: title,
-    body,
-    draft,
-    prerelease: false,
-  })
-  console.log(`✓ 建 Release: ${created.html_url}`)
+  const existing = await api("GET", `/repos/${owner}/${repo}/releases/tags/${tag}`, undefined, true)
+  if (existing && existing.id) {
+    const updated = await api("PATCH", `/repos/${owner}/${repo}/releases/${existing.id}`, {
+      name: title,
+      body,
+      draft,
+      prerelease: false,
+    })
+    console.log(`✓ 已有 Release，已更新: ${updated.html_url}`)
+  } else {
+    const created = await api("POST", `/repos/${owner}/${repo}/releases`, {
+      tag_name: tag,
+      target_commitish: "main",
+      name: title,
+      body,
+      draft,
+      prerelease: false,
+    })
+    console.log(`✓ 建 Release: ${created.html_url}`)
+  }
 }
 
 function die(msg) {
