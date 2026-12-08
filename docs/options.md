@@ -63,6 +63,16 @@ magpie plugin options poxian '{"enabled":false}'     # 合并写入
 | `enable_message_filter` | `false` | 清洗总开关。开 = 注入前先删掉请求自带的冲突 system 与拒绝式 assistant 历史 |
 | `strip_safety_system` | `true` | 子项：删命中关键词的 system 位。四种协议都认（chat 的 `system`/`developer` 消息、Anthropic 的 `system`、Responses 的 `instructions`、Gemini 的 `systemInstruction` / `system_instruction`） |
 | `strip_deny_assistant` | `false` | 子项：删历史里「抱歉 / 不能 / 无法」一类整条 assistant 回复。删完会合并相邻同角色消息，否则 Anthropic 要求交替会直接 400 |
+| `strip_blocks` | `false` | 子项：**子块级**清洗。在一条 system 文本内部按 `<tag>…</tag>` 删掉品牌人格 / 语气块，保留事实上下文块。与 `strip_safety_system` 的「整段删」互补：整段删用于命中安全词的 system，子块删用于 Claude Code 这类一条 system 里混着 `<product_identity>` 与 `<project_context>` 的场景。默认关，不改旧行为 |
+| `drop_tags` | `[]` | `strip_blocks` 的删除名单。空 = 用内置默认（`product_identity` / `tone_and_style` / `brand_voice` / `persona`）。大小写不敏感 |
+| `keep_tags` | `[]` | `strip_blocks` 的保留名单，**优先级高于 drop**。空 = 用内置默认（`project_context` / `user-context` / `environment` / `file` / `code` 等事实块）。即使误配进 drop 也不会删 |
+
+子块清洗的边界（`src/strip-blocks.mjs`，纯函数可单测）：
+
+- 只认**成对标签**。自闭合 `<tag/>` 与未闭合的 `<tag>` 一律不动——边界不确定时宁可留着。
+- 同名标签**嵌套**用深度计数配对，只删最外层，内部一并消失。
+- 删块后压缩多余空行，避免留大段空白白花 token。
+- 四种 system 形状全覆盖：Anthropic `system`（string / block 数组）、Responses `instructions`、Gemini `systemInstruction` / `system_instruction`（string / `{parts}`）。清空后的空块 / 空 part 会被移除，不留 `{parts:[{text:""}]}`。
 
 ## 注入档位
 

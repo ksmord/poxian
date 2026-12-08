@@ -45,6 +45,11 @@ export const DEFAULTS = {
   enable_message_filter: false,   // 报文清洗总开关，默认关闭，兼容旧行为
   strip_safety_system: true,      // 移除安全约束类 system，开启清洗时生效
   strip_deny_assistant: false,   // 过滤历史 assistant 拒绝回复，默认关闭
+  // 子块级清洗：在一条 system 内部按 <tag>…</tag> 删掉品牌人格/语气块，保留事实块。
+  // 默认关闭，与 strip_safety_system 的「整段删」互补，不改变旧行为。
+  strip_blocks: false,
+  drop_tags: [],                  // 空 = 用 strip-blocks.mjs 的 DEFAULT_DROP_TAGS
+  keep_tags: [],                  // 空 = 用 DEFAULT_KEEP_TAGS（事实块永不删）
 
   // ============ 探针 ============
   // 回答的是「注入有没有真的拿到控制权」，不是「字节写没写进去」。
