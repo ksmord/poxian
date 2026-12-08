@@ -81,7 +81,7 @@
     }
   },
   "scripts": {
-    "test": "node --test test/",
+    "test": "node --test test/*.test.mjs && node poxian.test.mjs",
     "build": "node scripts/build-prompts.mjs",
     "check": "node scripts/check-page.mjs && node scripts/check-tone.mjs",
     "diagrams": "node scripts/render-diagrams.mjs",

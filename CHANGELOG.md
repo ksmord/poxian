@@ -1,4 +1,18 @@
 # 更新日志
+## 未发布 · 修 `test` 脚本与文档里的目录形式坏命令
+
+`npm test` 与 README 测试段原本都是 `node --test test/`。在 node ≥21（实测 v24.23.0）上，目录被当成入口模块，报 `Cannot find module '/repo/test'`，结果恒为 `1 test / 1 fail`——也就是这条测试命令自 node 21 起就没真正跑过用例。
+### 修
+- `package.json`：`test` 改为 `node --test test/*.test.mjs && node poxian.test.mjs`，一条命令同时跑单元/全链路与 cases.json 快照。
+- `README.md`：测试段改用 `npm test` / 裸 `node --test` / `test/*.test.mjs`，并加一条「不要用目录形式」的说明。
+- 新增 `scripts/test-android.sh`：在 Operit + KernelSU root + proot(Ubuntu rootfs) 环境下跑全量测试，固化三处坑（必须 root、必须 proot、必须 glob 不能传目录）。
+### 验证
+- `node --test test/*.test.mjs` → 182 tests, 182 pass, 0 fail。
+- `node poxian.test.mjs` → 38/38 cases passed。
+- `node --test`（裸，自动发现）→ 197 tests, 197 pass, 0 fail。
+- `node --test test/`（旧写法）→ 1 test, 0 pass, 1 fail，`Cannot find module '/repo/test'`。
+- `su -c 'sh scripts/test-android.sh'` → 38/38 + 182/182，`✓ 全部通过`。
+
 ## 0.4.2 · 修 git-pull-api.mjs 三处对象序列化 bug（2026-12-08）
 
 0.4.1 的 `scripts/git-pull-api.mjs` 首次实跑即写坏本地库，定位到三处序列化错误，本次全部修正并用「回退到 f933989 再真跑补齐 2 个 commit」验证通过。
