@@ -9,12 +9,16 @@
 //   GITHUB_TOKEN=xxx node scripts/push-api.mjs
 //   GITHUB_TOKEN=xxx node scripts/push-api.mjs --dry-run
 //   GITHUB_TOKEN=xxx node scripts/push-api.mjs --message "自定义提交信息"
+//   GITHUB_TOKEN=xxx node scripts/push-api.mjs --no-verify     跳过推送前构建+校验
+//   GITHUB_TOKEN=xxx node scripts/push-api.mjs --verify        在 --dry-run 下也跑构建+校验
 //
 // 设计要点：
-//   1. 只上传与远端 blob sha 不同的文件，未变的直接复用（用 git hash-object 本地算 sha）。
-//   2. 远端有、本地已删的文件 → 在 tree 里置 sha:null 删除。
-//   3. base_tree 取远端 main 当前 tree，只叠加差异，保证不误删无关文件。
-//   4. 默认提交信息从 package.json version + CHANGELOG 该版本段落标题生成。
+//   1. 推送前默认先跑 `npm run build` 与 `npm run check`，任一失败即中止（--no-verify 可跳过）。
+//      这一步把「产物不同步 / 版本戳漂移 / 尺度越界」挡在推送之前，而不是推完才发现。
+//   2. 只上传与远端 blob sha 不同的文件，未变的直接复用（用 git hash-object 本地算 sha）。
+//   3. 远端有、本地已删的文件 → 在 tree 里置 sha:null 删除。
+//   4. base_tree 取远端 main 当前 tree，只叠加差异，保证不误删无关文件。
+//   5. 默认提交信息从 package.json version + CHANGELOG 该版本段落标题生成。
 
 import { execFileSync } from "node:child_process"
 import { readFileSync, existsSync } from "node:fs"
@@ -36,6 +40,8 @@ if (!token) die("缺少 GITHUB_TOKEN（Operit 包环境变量，或直接注入 
 const argv = process.argv.slice(2)
 const dryRun = argv.includes("--dry-run")
 const msgIdx = argv.indexOf("--message")
+const noVerify = argv.includes("--no-verify")
+const forceVerify = argv.includes("--verify")
 const version = pkg.version
 
 // git 加 safe.directory，避免 /sdcard 上 dubios ownership 报错
@@ -94,9 +100,33 @@ const sectionTitle = existsSync(changelogPath) ? pickSection(readFileSync(change
 const defaultMessage = `${version}: ${sectionTitle || "sync working tree"}`
 const commitMessage = msgIdx >= 0 && argv[msgIdx + 1] ? argv[msgIdx + 1] : defaultMessage
 
+// 推送前校验：先 build（重生成产物 + 同步版本戳），再 check（页面一致性 + 尺度守卫）。
+// build 会改工作树，故 dry-run 默认跳过；--verify 可强制在 dry-run 下也跑（会改文件）。
+// 任一 command 非零退出即整体中止，绝不把「产物不同步 / 戳漂移 / 越界」推上去。
+function runStep(label, npmScript) {
+  process.stdout.write(`▸ verify: npm run ${npmScript} … `)
+  try {
+    execFileSync("npm", ["run", "-s", npmScript], { cwd: ROOT, encoding: "utf8", stdio: "pipe" })
+    console.log("ok")
+  } catch (e) {
+    console.log("FAILED")
+    const out = (e.stdout || "") + (e.stderr || "")
+    die(`推送前校验失败于 \`npm run ${npmScript}\`（用 --no-verify 可跳过）：\n${out.trim().slice(-1200)}`)
+  }
+}
+
 ;(async () => {
   console.log(`▸ repo   ${owner}/${repo}  branch=${BRANCH}`)
   console.log(`▸ 提交信息 ${commitMessage}`)
+
+  // 0. 推送前构建 + 校验（把问题挡在推送之前）
+  const shouldVerify = !noVerify && (!dryRun || forceVerify)
+  if (shouldVerify) {
+    runStep("build", "build")
+    runStep("check", "check")
+  } else {
+    console.log(`▸ 跳过推送前校验（${noVerify ? "--no-verify" : "dry-run 且未加 --verify"}）`)
+  }
 
   // 1. 远端 main 当前 ref / tree
   const ref = await api("GET", `/repos/${owner}/${repo}/git/refs/heads/${BRANCH}`)
