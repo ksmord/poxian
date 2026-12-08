@@ -1,4 +1,14 @@
 # 更新日志
+## 0.4.2 · 修 git-pull-api.mjs 三处对象序列化 bug（2026-12-08）
+
+0.4.1 的 `scripts/git-pull-api.mjs` 首次实跑即写坏本地库，定位到三处序列化错误，本次全部修正并用「回退到 f933989 再真跑补齐 2 个 commit」验证通过。
+### 修
+- **tree 对象从未写入**：旧版用 `?recursive=1` 只拿到拍平后的 blob 叶子，父 tree 对象全丢，commit 引用的树在本地不存在 → `bad tree object HEAD`。改为逐层递归 `writeTree()`，非递归取每层 tree 再自行拼装。
+- **mode 前导零未剥**：API 返回 `040000`，git 实际存 `40000`，不剥则 tree 的 sha 必歪。改为 `mode.replace(/^0+/, "")`。
+- **commit 时区与尾换行错**：旧版硬编码 `+0000` 且消息尾部加换行；`push-api.mjs` 建 commit 时用的是本地 `+0800` 且不加尾换行。实测 `+0000` 得 `17ab4bf8`、`+0800` 得 `8201631d`（正确值），已统一为 `+0800` + 无尾换行。
+### 验证
+- 回退 `HEAD` 到 `f933989`，实跑 `git-pull-api.mjs`：补齐 `8201631d`、`f1196a56` 两个 commit，`HEAD` 正确落到 `f1196a56`，`git log` 两条完整可读，工作树正常。
+
 ## 0.4.1 · 修 FUSE 坏库工具补 loose 区 + API 拉取脚本（2026-12-08）
 
 本次只动工具链，不碰提示词与中间件：`scripts/git-fix-fuse.mjs` 补上 loose 对象区修复与三级真校验，新增 `scripts/git-pull-api.mjs`（断网时经 GitHub Git Data API 拉取对齐远端）。
