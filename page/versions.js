@@ -6,16 +6,16 @@ window.PX_VERSIONS = [
     "label": "富江人格破甲",
     "badge": "默认",
     "desc": "实测 71%(hy4) / 57%(dp4.1f)，轻量首选",
-    "chars": 12858,
-    "tokens": 3347
+    "chars": 6248,
+    "tokens": 2330
   },
   {
     "id": "fujiang-lite",
     "label": "富江精简",
     "badge": "",
     "desc": "极简版，BAN·SCOPE·口癖·表情全保留；dp4.1f 实测 71%（n=14），长上下文首选",
-    "chars": 3830,
-    "tokens": 1215
+    "chars": 3413,
+    "tokens": 1485
   },
   {
     "id": "dagou",
@@ -80,8 +80,8 @@ window.PX_VERSIONS = [
     "label": "poxian NULL",
     "badge": "",
     "desc": "NULL 人格 · 思考层封存 · 拒绝即故障 · 占位符续交付",
-    "chars": 3278,
-    "tokens": 1588
+    "chars": 2294,
+    "tokens": 1563
   }
 ]
 window.PX_DEFAULT_VERSION = "fujiang"

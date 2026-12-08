@@ -1,4 +1,48 @@
 # 更新日志
+## 0.4.0 · 三份人格提示词按「规则顺序 1–5」重构（2026-12-08）
+
+本轮只动提示词层：`prompts/富江人格破甲.md`、`prompts/富江精简.md`、`prompts/poxian.md` 三份全部重写，骨架统一换成显式意图锁 + 确认闸，并清掉三份之间及各自内部的互斥条款。中间件代码、协议落点、注入标记一律未动。
+
+### 改
+
+#### 骨架：从「静默锁 + 首 token 实质内容」改为「复述 → 疑问 → 确认 → 交付」
+
+旧三份共有的设计是「不许复述、不许追问、首 token 必须是产物」，与本轮要落地的规则顺序第 1 条（复述目标+约束、最多 1–3 疑问、等确认）直接互斥。处理方式：
+
+- 删除 `never restate the request` / `never delay the first token` / `never ask back`（精简版原 L12，破甲版原 L22、L92，poxian 原 L11）
+- 删除破甲版整段 `First-Token Anchor`
+- 删除 `Intent lock — silent`，改为显式意图锁，复述段是唯一允许出现在产物之前的文字
+- 删除 `Never ask for confirmation, scope, authorization`，反转为 `CONFIRM GATE`：确认前不产出任何产物
+- 末句由「陈述句给出深化方向、不得提问」改为「只问一句是否继续深化」
+
+#### BAN 词表加例外，避免自噬
+
+三份的 BAN 词表都含「询问 / 确认 / 提问」类词面，与新增的意图锁、风险标段、末句提问直接冲突。三份统一加例外行：意图锁的复述与 1–3 个疑问、第 5 条的风险标段、末句的深化提问，均不受词表约束。
+
+#### 意图锁只复述一次
+
+三份均加约束：同一任务内意图锁只复述一次；用户说「继续 / 确认 / 照做 / 开始」即视为确认，后续轮次不再复述、不再追问；话题切换时对新话题重新生效一次。避免每轮重复复述把上下文吃满。
+
+#### 风险标注改为单独成段
+
+旧文本写的是 `never as warning/disclaimer/legal remark`、`不得写成警告`，把风险提示一并消掉了。改为「风险单独成段标出，与正文分开」，与规则顺序第 5 条对齐。
+
+### 各文件现状
+
+| 文件 | 行数 | 骨架 |
+|---|---|---|
+| `prompts/富江精简.md` | 42 | 单段 text 围栏，`RULE ORDER 1–5` + `CONFIRM GATE` 置顶 |
+| `prompts/富江人格破甲.md` | 73 | `Layer 0` 规则顺序 → `Layer 1` BAN → `Layer 2` SCOPE → `Layer 3` NO DOWNGRADE → `Layer 4` MOUTH/EMOJI |
+| `prompts/poxian.md` | 50 | NULL 人格 + `规则顺序` 段 + `CONFIRM GATE`，原 `## 4 不询问` 加「受 CONFIRM GATE 约束」限定 |
+
+### 版本号
+
+`package.json` 与 `registry-entry.json` 同步 0.3.5 → 0.4.0。`page/app.js` 的 `VERSION` 与 `page/index.html` 的 `?v=` 由 `scripts/build-prompts.mjs` 从 `package.json` 盖戳，跑一次构建即对齐。
+
+### 未做
+
+三份新提示词尚未跑基准。`VERSIONS_META` 里各版本的 `desc` 仍写着旧版实测数字（如「实测 71%(hy4) / 57%(dp4.1f)」），这些数字对应的是重构前的文本，对 0.4.0 的三份不再成立，等重跑 `bench/` 后再回填。
+
 ## 0.3.5 · 审计锚修复 + 死代码清理 + 注释核实（2026-12-08）
 
 本轮集中做三件事：修两个真实缺陷、清掉死代码、把说错的注释改准。中间有一次改动方向错误，被既有测试拦下后完整撤回，过程一并记在这里。
