@@ -67,28 +67,48 @@ function writeLoose(sha, type, content) {
 
   let blobs = 0, trees = 0
   for (const c of commits.reverse()) {
-    // commit 对象：字段顺序与格式必须与 git 完全一致，否则 sha 对不上。
-    // API 只给 ISO date，时区信息丢失；这里统一按 UTC(+0000) 还原，与 push-api 生成时一致。
+// commit 对象：字段顺序与格式必须与 git 完全一致，否则 sha 对不上。
+    // API 只给 ISO date，时区信息丢失；push-api 建 commit 时用的是本地 +0800，
+    // 这里必须同步用 +0800，且消息尾部不加换行，否则 sha 必歪（实测 +0000 得 17ab4bf8，+0800 得 8201631d 正确值）。
     const ts = (d) => Math.floor(Date.parse(d) / 1000)
     const cbuf = Buffer.from(
       `tree ${c.tree.sha}\n` +
       (c.parents || []).map((p) => `parent ${p.sha}\n`).join("") +
-      `author ${c.author.name} <${c.author.email}> ${ts(c.author.date)} +0000\n` +
-      `committer ${c.committer.name} <${c.committer.email}> ${ts(c.committer.date)} +0000\n\n` +
+      `author ${c.author.name} <${c.author.email}> ${ts(c.author.date)} +0800\n` +
+      `committer ${c.committer.name} <${c.committer.email}> ${ts(c.committer.date)} +0800\n\n` +
       c.message
     )
     if (writeLoose(c.sha, "commit", cbuf)) console.log(`  + commit ${c.sha.slice(0, 8)}`)
 
-    // tree（递归）
-    const t = await api(`/repos/${OWNER}/${REPO}/git/trees/${c.tree.sha}?recursive=1`)
-    for (const e of t.tree || []) {
-      if (e.type === "blob") {
-        const b = await api(`/repos/${OWNER}/${REPO}/git/blobs/${e.sha}`)
-        const content = Buffer.from(b.content, b.encoding === "base64" ? "base64" : "utf8")
-        if (writeLoose(e.sha, "blob", content)) blobs++
+    // tree（逐层递归写入，不能用 recursive=1 拍平）
+    // 要点1：不能用 ?recursive=1 —— 那样只拿到拍平后的叶子，父 tree 对象全丢，commit 引用的树就不存在。
+    // 要点2：mode 必须剥前导零（API 给 040000，git 存 40000）。
+    const doneTrees = new Set()
+    async function writeTree(tsha) {
+      if (doneTrees.has(tsha)) return
+      doneTrees.add(tsha)
+      const t = await api(`/repos/${OWNER}/${REPO}/git/trees/${tsha}`)
+      const sortKey = (e) => e.path + (e.type === "tree" ? "/" : "")
+      const entries = [...(t.tree || [])].sort((a, b) =>
+        sortKey(a) < sortKey(b) ? -1 : sortKey(a) > sortKey(b) ? 1 : 0
+      )
+      const parts = []
+      for (const e of entries) {
+        if (e.type === "tree") await writeTree(e.sha)
+        if (e.type === "blob") {
+          const p = path.join(ROOT, ".git", "objects", e.sha.slice(0, 2), e.sha.slice(2))
+          if (!existsSync(p)) {
+            const b = await api(`/repos/${OWNER}/${REPO}/git/blobs/${e.sha}`)
+            const content = Buffer.from(b.content, b.encoding === "base64" ? "base64" : "utf8")
+            if (writeLoose(e.sha, "blob", content)) blobs++
+          }
+        }
+        const mode = (e.mode || "").replace(/^0+/, "") || "0"
+        parts.push(Buffer.concat([Buffer.from(`${mode} ${e.path}\0`), Buffer.from(e.sha, "hex")]))
       }
+      if (writeLoose(tsha, "tree", Buffer.concat(parts))) trees++
     }
-    trees++
+    await writeTree(c.tree.sha)
   }
   console.log(`▸ 写入 blob ${blobs} 个，tree ${trees} 个`)
 
