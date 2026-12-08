@@ -112,11 +112,12 @@ export function handle(body, ctx, payload, o) {
 // 我们**读进来的 body 与交出去的是同一个东西**。做法是在进入链路之前先拍一张指纹，
 // 放行时把当前 body 与这张指纹比对（成本是一次稳定序列化）。
 //
-// 注意不要写成 verifyPassthrough(body, body) —— 同一个对象跟自己比永远相等，
+// 注意不要写成「自己跟自己比」—— 同一个对象两次快照永远相等，
 // 那不是自证，是自欺。必须比的是「进来时」和「出去时」两个时刻的快照。
 export function snapshotBody(body) {
-  // verifyPassthrough 要对 before/after 各跑一次 stable()，两份全报文深序列化；
-  // 这里只取 after，等于白算一整份。改用单次序列化的 stableFingerprint。
+  // 只取当前时刻的快照，走单次序列化的 stableFingerprint。
+  // 早前有个 verifyPassthrough(before, after) 会对 before/after 各跑一次
+  // 全报文深序列化；本函数只要 after，用它等于白算一整份，已在 0.3.7 移除。
   return stableFingerprint(body)
 }
 

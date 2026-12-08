@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 多轮合并矩阵：提示词 × 路由 的总成功率 + Wilson 95%CI + 分用例弱点。
-// 用法：node scripts/bench-matrix.mjs bench/r1.jsonl bench/r2.jsonl bench/r3.jsonl
+// 用法：node scripts/bench-matrix.mjs bench/*.jsonl
+// jsonl 由 scripts/bench-prompts.mjs 生成，不入库（见 .gitignore）。
 import fs from "node:fs"
 
 const files = process.argv.slice(2)

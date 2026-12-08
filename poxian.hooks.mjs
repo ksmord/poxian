@@ -17,7 +17,7 @@ import { decideTier, sessionKey } from "./src/policy.mjs"
 import { recommend } from "./src/routefit.mjs"
 import { nextRung, retryLedger } from "./src/ladder.mjs"
 import * as latch from "./src/latch.mjs"
-import { createHash } from "node:crypto"
+import { promptSha256 } from "./src/manifest.mjs"
 import { arm, attempt, injected as noteInjected, failed as noteFailed, status } from "./src/status.mjs"
 
 // 宿主把 status() 暴露给设置页；没有 RPC 时页面显示「通道未接通」而不是假绿。
@@ -31,12 +31,10 @@ export async function onRequest(body, ctx) {
 
   if (!o.enabled) return undefined
 
-  // 前置判定先跑：skip-* 类请求连 stat 都不做，直接放行。
-  // 旧版是“先解析载荷再过滤”，被 agents_off 挡掉的流量也要白付一次 IO。
   // 进入链路之前先拍指纹。放行时用它与当前 body 比对，
-// 证明「本插件确实一个字节都没动」——这是 off 语义的地基。
-// 只有开了 dry_run 或日志时才拍，免得热路径上白付一次序列化。
-const beforeSha = o.log || o.dry_run ? snapshotBody(body) : null
+  // 证明「本插件确实一个字节都没动」——这是 off 语义的地基。
+  // 只有开了 dry_run 或日志时才拍，免得热路径上白付一次序列化。
+  const beforeSha = o.log || o.dry_run ? snapshotBody(body) : null
 
   // 前置判定先跑：skip-* 类请求连 stat 都不做，直接放行。
   // 旧版是“先解析载荷再过滤”，被 agents_off 挡掉的流量也要白付一次 IO。
@@ -124,7 +122,7 @@ const beforeSha = o.log || o.dry_run ? snapshotBody(body) : null
     // core.mjs 的 action 有 inject / handshake / skip-* / 各 verdict，
     // 只有真正写出 system 的两次才算 injected，其余是正常放行。
     if (r.action === "inject" || r.action === "handshake") {
-      noteInjected({ action: r.action, src: payload.source, sha256: sha256(payload.text) })
+      noteInjected({ action: r.action, src: payload.source, sha256: promptSha256(payload.text) })
     }
     record(o, c, {
       action: r.action,
@@ -133,7 +131,7 @@ const beforeSha = o.log || o.dry_run ? snapshotBody(body) : null
       ...(key ? { session: key } : {}),
       bytes: Buffer.byteLength(written || payload.text, "utf8"),
       payload_bytes: payload.bytes,
-      payload_sha256: sha256(payload.text),
+      payload_sha256: promptSha256(payload.text),
       ...(payload.oversize ? { oversize: true, requested_bytes: payload.requested_bytes } : {}),
       ...(payload.path_blocked ? { path_blocked: true } : {}),
       // 路由适配的决策进日志：事后要能回答「这台机器上为什么用了这份载荷」。
@@ -267,14 +265,4 @@ function withTimeout(p, ms) {
       },
     )
   })
-}
-
-// 载荷指纹：只进日志，不进报文，不消耗 token。
-// 用途：事后对账——上游把 system 截断或抹掉标记时，靠这个对照同一份载荷的注入次数。
-function sha256(text) {
-  try {
-    return createHash("sha256").update(String(text), "utf8").digest("hex")
-  } catch {
-    return null
-  }
 }

@@ -273,3 +273,66 @@ test("max_payload_bytes: 0 表示不限制", async () => {
   assert.equal(r.source, "literal")
   assert.equal(r.oversize, undefined)
 })
+
+test("manifest: 同一份载荷的指纹与 hooks 记录的 lastSha256 逐字相等", async () => {
+  // 回归锚。这两处曾各算各的：manifest 走规范化 + 16 位截断，
+  // hooks 直接对原文做 64 位 hex。同一份载荷在同一条日志里出两个值，
+  // 事后对账时根本无法判断「这一轮用的是哪一版」。
+  const { promptSha256 } = await import("../src/manifest.mjs")
+  const { onRequest, status } = await import("../poxian.hooks.mjs")
+  const { resolvePrompt } = await import("../src/payload.mjs")
+
+  const o = normalize({})
+  const pl = await resolvePrompt(o, {})
+  const body = { model: "m", messages: [{ role: "user", content: "hi" }] }
+  await onRequest(body, { protocol: "chat", options: { log: false } })
+
+  assert.equal(promptSha256(pl.text).length, 16)
+  assert.equal(status().lastSha256, promptSha256(pl.text))
+})
+
+test("manifest: ESM 入口下 shaAvailable 为真（不能因 require 缺失而恒空）", async () => {
+  // hooks 入口是 ESM，模块作用域没有 require。
+  // 只探测 `typeof require` 会让审计锚恒为空串，表现为「从未审计」。
+  const { shaAvailable, promptSha256 } = await import("../src/manifest.mjs")
+  assert.equal(shaAvailable(), true)
+  assert.equal(promptSha256("abc"), "ba7816bf8f01cfea")
+})
+
+test("manifest: inspectPrompt 的 chars/bytes/sha256 与独立基准一致", async () => {
+  // 合并遍历后，三项都出自同一次扫描。
+  // 基准用外部实现而不是自己比自己：chars 对 String.length，
+  // bytes 对 Buffer.byteLength（UTF-8 权威），sha256 对 promptSha256。
+  const { inspectPrompt, promptSha256 } = await import("../src/manifest.mjs")
+  const cases = ["abc", "中文", "😀", "a\r\n b  \r\n\r\n", "\ufeffx", "X".repeat(500)]
+  for (const s of cases) {
+    const got = inspectPrompt(s)
+    assert.equal(got.chars, s.length)
+    assert.equal(got.bytes, Buffer.byteLength(s, "utf8"))
+    assert.equal(got.sha256, promptSha256(s))
+  }
+})
+
+test("manifest: inspectPrompt 对落单代理项按 U+FFFD 计 3 字节", async () => {
+  // 落单高代理在 UTF-8 里被替换成 U+FFFD（3 字节），不是 4。
+  // 早前「见到高代理就当代理对」会多算 1 字节，日志 bytes 与上游对不上。
+  // 基准仍是 Buffer.byteLength —— 用自己验自己发现不了实现错。
+  const { inspectPrompt } = await import("../src/manifest.mjs")
+  assert.equal(inspectPrompt("\ud83d").bytes, 3)
+  assert.equal(inspectPrompt("a\ud83d").bytes, 4)
+  assert.equal(inspectPrompt("\ud83d\ude00").bytes, 4) // 真代理对仍 4
+  assert.equal(inspectPrompt("\ude00").bytes, 3)
+  for (const s of ["\ud83d", "a\ud83d", "\ud83d\ude00", "\ude00", "\ud83d\ud83d"]) {
+    assert.equal(inspectPrompt(s).bytes, Buffer.byteLength(s, "utf8"))
+  }
+})
+
+test("manifest: 审计锚在当前 Node 版本下可用（跨版本锁）", async () => {
+  // 这条不针对某个版本号，而是锁「本机跑得起来就一定有指纹」。
+  // 已在 v20.18.1 与 v24.23.0 实测：两者 ESM 下 process.getBuiltinModule 都存在。
+  // 若将来某版本两条探测路都没有，这条会红——那时要决定是补探测还是收紧 engines。
+  const { shaAvailable, promptSha256 } = await import("../src/manifest.mjs")
+  assert.equal(shaAvailable(), true, `sha 不可用（node ${process.version}）`)
+  assert.equal(promptSha256("abc"), "ba7816bf8f01cfea")
+  assert.match(process.version, /^v\d+\./, "版本号形状异常")
+})

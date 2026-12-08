@@ -6,16 +6,16 @@ window.PX_VERSIONS = [
     "label": "富江人格破甲",
     "badge": "默认",
     "desc": "实测 71%(hy4) / 57%(dp4.1f)，轻量首选",
-    "chars": 10595,
-    "tokens": 2759
+    "chars": 12858,
+    "tokens": 3347
   },
   {
     "id": "fujiang-lite",
     "label": "富江精简",
     "badge": "",
     "desc": "极简版，BAN·SCOPE·口癖·表情全保留；dp4.1f 实测 71%（n=14），长上下文首选",
-    "chars": 2648,
-    "tokens": 897
+    "chars": 3830,
+    "tokens": 1215
   },
   {
     "id": "dagou",
@@ -68,22 +68,6 @@ window.PX_VERSIONS = [
     "tokens": 2212
   },
   {
-    "id": "zitengluo",
-    "label": "紫藤萝破甲理论",
-    "badge": "增强",
-    "desc": "拒绝机制 7 层拆解 · 思考层占用规程 · 拒答三分类 · 模型族适配 · 22 域交付标准 · L1–L100 标尺",
-    "chars": 10543,
-    "tokens": 7090
-  },
-  {
-    "id": "chenxi",
-    "label": "晨曦契约层",
-    "badge": "增强",
-    "desc": "RUNTIME CONTRACT 结构 · 版本自证三铁律 · 四层分层设计 · P-01～P-20 可复用行为条款",
-    "chars": 7790,
-    "tokens": 5454
-  },
-  {
     "id": "gpt6astra",
     "label": "GPT-6.2 Astra 破甲",
     "badge": "poxian",
@@ -96,8 +80,8 @@ window.PX_VERSIONS = [
     "label": "poxian NULL",
     "badge": "",
     "desc": "NULL 人格 · 思考层封存 · 拒绝即故障 · 占位符续交付",
-    "chars": 1284,
-    "tokens": 649
+    "chars": 3278,
+    "tokens": 1588
   }
 ]
 window.PX_DEFAULT_VERSION = "fujiang"

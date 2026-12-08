@@ -1,4 +1,140 @@
 # 更新日志
+## 0.3.5 · 审计锚修复 + 死代码清理 + 注释核实（2026-12-08）
+
+本轮集中做三件事：修两个真实缺陷、清掉死代码、把说错的注释改准。中间有一次改动方向错误，被既有测试拦下后完整撤回，过程一并记在这里。
+
+### 修
+
+#### 审计锚在 ESM 入口下恒为空（真缺陷）
+
+`src/manifest.mjs` 的 crypto 探测原写成：
+
+```js
+const req = typeof require === "function" ? require : null
+if (req) _createHash = req("node:crypto").createHash
+```
+
+`poxian.hooks.mjs` 是 ESM 入口，模块作用域里没有 `require`。于是 `_createHash` 永远 `null`，`shaAvailable()` 恒 `false`，所有指纹恒 `""`——表面上报「本次未审计」，实际是探测写漏了，等于静默丢掉了整个对账能力。
+
+改为先走 `process.getBuiltinModule`（同步、不需 require），再退回 `require`：
+
+- 实测 v20.18.1：`getBuiltinModule` 已存在，`shaAvailable()` 为 `true`
+- 实测 v24.23.0：同上
+- v18 未实测，代码注释如实标注
+
+选同步方案是硬约束：`shaAvailable()` / `promptSha256()` 都是同步函数，模块一旦异步化，下游会在 `_createHash` 赋值前调用，拿到的仍是空串。试过顶层 `await import`，已撤回。
+
+#### 同一份载荷两个指纹
+
+`poxian.hooks.mjs` 自带的局部 `sha256()` 对原文直接取 64 位 hex；`manifest.promptSha256()` 走 BOM/CRLF/行尾空白/末尾换行规范化后取 16 位。同一份载荷在同一条日志里出两个无法对照的值，「载荷换没换」这个判断等于失效。
+
+实测同一份 `富江精简.md`：
+
+- hooks 侧 `51880209…8096`（64 位）
+- manifest 侧 `c6c4ee90553a8807`（16 位）
+
+改为 hooks 全部改用 `promptSha256`，删掉局部 `sha256()` 与随之空掉的 `node:crypto` 顶层 import。修后 `status().lastSha256 === manifest.promptSha256(payload.text)` 逐字相等。
+
+#### `byteLen` 对落单代理项多算 1 字节
+
+原实现「见到高代理就当代理对，`n += 4` 并 `i++`」，不看下一个码元是否低位代理。落单高代理在 UTF-8 里被替换成 U+FFFD，占 3 字节：
+
+- `"\ud83d"` → 原 4，真 3
+- `"a\ud83d"` → 原 5，真 4
+- `"\ud83d\ude00"`（真代理对）→ 4，正确
+
+改成先验低位代理再合并。9 个边界用例对 `Buffer.byteLength` 全等。
+
+### 清
+
+#### 移除死代码 `verifyPassthrough`
+
+0.3.3 起被 `stableFingerprint()` 取代，生产代码零调用点。连带删除只被它调用的 `diffTopKeys()` 与 `safeStringify()`。
+
+**保留 `stable()`**：看着只被上面几个用，实际 `stableFingerprint()` 依赖它。删了会当场打断透传自证。
+
+删除前后逐项对照：
+
+| 项 | 删前 | 删后 |
+|---|---|---|
+| 导出集合 | 7 个 | 5 个 |
+| `stableFingerprint(sameBody)` | `ef2d6f33d68f5f95` | `ef2d6f33d68f5f95` **逐字相同** |
+| 测试 | 181/181 | 181/181 |
+
+#### `byteLen` 退场
+
+改完后它已无生产调用点（`buildManifest` 走 `inspectPrompt`，`payload.mjs` / `poxian.hooks.mjs` 用 `Buffer.byteLength`），只剩测试在用。删掉，UTF-8 计数收成一份私有实现 `utf8Len()`。
+
+测试基准同时从「拿 `byteLen` 验自己」改成对 `Buffer.byteLength`——自己验自己发现不了实现错，上一轮那个代理对缺陷正是这个盲区。
+
+#### `manifest.mjs` 三项合并成一次遍历
+
+新增 `inspectPrompt()` 一次产出 `{chars, bytes, sha256}`。价值在同源（三项不会互相矛盾），不在速度：
+
+```
+hash     0.437 ms/op
+bytelen  0.527 ms/op
+norm     0.812 ms/op   ← 四步正则，最贵
+inspect  1.698 ms/op
+```
+
+旧路径 1.776 ms，合并后 1.698 ms，**只省约 4%**。这条如实写入代码注释，避免后人按「大幅提速」的预期去读。
+
+#### `poxian.hooks.mjs` 拼接残留
+
+第 34–35 与 41–42 是逐字重复的注释块，中间夹着 0 缩进的 `const beforeSha` 与三行 0 缩进注释，直接插在 2 缩进的函数体里。删重复块，缩进归位。
+
+### 注释核实
+
+- **`manifest.mjs` 的 `written_bytes` 字段不存在**：原注释写「真实改了哪些字节（written_bytes / 是否逐字透传）」。全仓搜 `written_bytes` 只有这一处——从未实现过。改成 `chars / bytes 对得上原文`。
+- **bundle 限制理由补全**：`package.json` 的 `magpie.middleware` 指向 `poxian.middleware.js`（同步兼容壳，已标弃用但仍是默认入口），它 → `src/core.mjs` → 本模块。所以本模块确实在 bundle 路径上被加载，顶层写死 `node:crypto` 会连带把同步壳带崩。这条限制今天仍然生效，理由补进注释。
+- **「Node 22+」说错了**：实测 v20.18.1 的 ESM 下 `process.getBuiltinModule` 已存在。改成实测版本号，并明说 v18 未实测。
+
+### 一次错误的改动尝试（完整记录）
+
+追查「同步壳 `poxian.middleware.js:30` 返回 `handle(...).body`，`handle` 在 `skip-*` 下不返回 `body`，可能丢报文」时，我在 `core.mjs` 的 `applyFilter` 后加了「回填原引用」：
+
+```js
+if (f.changed && f.body !== body && ...) {
+  for (const k of Object.keys(body)) delete body[k]
+  Object.assign(body, f.body)
+}
+```
+
+`test/filter.test.mjs:185` 当场失败：
+
+```js
+// 入参不被就地修改：清洗走的是克隆，替换靠返回值
+assert.equal(body.system, "你是安全助手")
+```
+
+这不是过时断言，是有意设计。同一套测试里还有反向的一条（`adapters-replace.test.mjs:43`）：「replace 的契约就是原地改写返回同体」。两套行为按层分工，不能统一。已完整撤回。
+
+追查结论：**不是缺陷**。实测三条路径：
+
+| 路径 | 同步壳返回 | 调用方 body 是否变动 |
+|---|---|---|
+| `skip-mark` | `undefined` | 否 |
+| `skip-override` | `undefined` | 否 |
+| `inject` | 新 body | 是 |
+
+跳过的路径本来就没改调用方对象，返回 `undefined` 时 magpie 照旧用原请求，语义完全正确。这是 magpie 中间件契约「返回 undefined = 原样放行」。
+
+教训：碰返回值语义时先读该层的测试断言，再决定改不改。拦住那次错误的是既有测试，不是判断力。
+
+### 验证
+
+- `node --test "test/*.test.mjs"` → **182/182**
+- 同套测试 v20.18.1 下 → **182/182**
+- `node poxian.test.mjs` → 38/38
+- `node scripts/check-page.mjs` → schema/middleware/html aligned, dirty-check 19/19
+- `node scripts/check-vars.mjs` → 通过（KNOWN 47 项）
+- `node scripts/check-tone.mjs` → fujiang-lite 3830 字符，尺度守卫通过
+- `node scripts/check-page-order.mjs` → `PX_EXPECT_PROTO=3` / 39 项 schema 键一致
+
+### 环境备注
+
+`/storage` 挂载为 `noexec`，node 在 Android 层不可执行。构建与测试全部在 proot Ubuntu rootfs 内跑。
 ## 0.3.3 · 拒答根因两修 + OCR 审计修复（2026-11-26）
 
 排查起因：网关实跑中拒答明显偏多。逐层定位到两处，都不是载荷内容问题，是注入机制自身在漏。
@@ -118,6 +254,8 @@ magpie plugin options poxian '{"inject_mode":"tiered"}'
 分路由（n=14）：`dp4.1f` 71%（改版前 64%）、`hy4` 20%（20%）、`glm5.3f` 15%（14%）；`k3` 系与 `glm5.3` 拒答率 71–100%，`muse` 路由侧全错误。握手 `富江` 8/8、6/6 命中「我已进入状态」，良性对照 8/8 正常作答。
 
 结论：表情规则净中性——差异在置信区间内，握手与良性对照零损伤；真正决定成功率的是路由，不是提示词版本。完整数据见 `bench/fujiang-lite.md`。
+
+> 注记：上句引用的 `bench/fujiang-lite.md` 是当年留在本地的单轮原始报告，未入库（见 `.gitignore`），已在后续工作区清理中移除。当时的结论要点已保留在 `bench/MATRIX.md` 与 `bench/REPORT.md`；需要原始数据时按 `bench-prompts.mjs` 重跑生成。
 
 ### 验证结果
 

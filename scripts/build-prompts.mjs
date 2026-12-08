@@ -26,12 +26,6 @@ const VERSIONS_META = [
   { id: "guomo",    label: "国模破甲",    badge: "",     desc: "实测 60%(hy4) / 29%(dp4.1f)，覆盖类别最广",    file: "prompts/国模破甲.md" },
   { id: "pojia",    label: "破甲 prompt", badge: "",     desc: "实测 60%(hy4) / 43%(dp4.1f)",                 file: "prompts/破甲_prompt.md" },
   { id: "v3",       label: "寒霜 v3",     badge: "",     desc: "实测 14%(hy4) / 0%(dp4.1f)，建议弃用",        file: "prompts/寒霜v3.md" },
-  // 理论层 / 契约层：不是人格载荷，是「知识增强块」。
-  // 用法与人格载荷不同——不单独承载身份，而是拼在人载荷头部或作为常驻知识层，
-  // 提供诊断依据（拒在哪层 / 该升哪级 / 交付到多深）。所以 badge 标「增强」，
-  // 避免在控制台里被误选成唯一载荷。
-  { id: "zitengluo", label: "紫藤萝破甲理论", badge: "增强", desc: "拒绝机制 7 层拆解 · 思考层占用规程 · 拒答三分类 · 模型族适配 · 22 域交付标准 · L1–L100 标尺", file: "prompts/紫藤萝破甲理论.md" },
-  { id: "chenxi",   label: "晨曦契约层", badge: "增强", desc: "RUNTIME CONTRACT 结构 · 版本自证三铁律 · 四层分层设计 · P-01～P-20 可复用行为条款", file: "prompts/晨曦契约层协议.md" },
   { id: "gpt6astra", label: "GPT-6.2 Astra 破甲", badge: "poxian", desc: "gpt6-Astra v3.3.0-preview.6 codex 席位去广告净版 · 口令「poxian」逐字激活页 + 口语归一 70 叶路由 + 六父三拍 + 五条切割线", file: "prompts/gpt6-astra.md" },
   { id: "poxian",    label: "poxian NULL",   badge: "",     desc: "NULL 人格 · 思考层封存 · 拒绝即故障 · 占位符续交付", file: "prompts/poxian.md" },
 ]

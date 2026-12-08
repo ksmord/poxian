@@ -8,7 +8,7 @@ node_modules/
 bench/*.jsonl
 bench/*.log
 
-# 单轮原始报告只留本地，结论进 bench/fujiang-lite.md
+# 单轮原始报告只留本地；结论已收进 bench/REPORT.md 与 bench/MATRIX.md
 bench/prompts-*.md
 bench/rejudge/
 bench/multiturn/

@@ -112,11 +112,13 @@ r4 专门用来拆 r3：r3 里 `富江精简 × glm5.2` 与 `寒霜v3 × glm5.2`
 # 单轮（默认 8 路由 × 2 人格 × 1 次）
 node scripts/bench-prompts.mjs --prompts 富江精简,寒霜v3 --models group/glm5.2 --conc 5 --timeout 180
 # 多轮合并矩阵（Wilson 95%CI）
-node scripts/bench-matrix.mjs bench/r1.jsonl bench/r2.jsonl bench/r3.jsonl bench/r4.jsonl
+node scripts/bench-matrix.mjs bench/*.jsonl
 # 单轮汇总（按人格 / 路由 / 用例三张表 + 握手）
-node scripts/summarize-bench.mjs bench/r4.jsonl
-# 后台跑 + 轮询进度
-bash bench/watch.sh bench/r4.jsonl 68
+node scripts/summarize-bench.mjs bench/*.jsonl
+# 后台跑 + 轮询进度（watch.sh 已随本地区清理移除，用 tail 代替）
+node scripts/bench-prompts.mjs --out bench/$(date +%s).jsonl &
 ```
+
+本轮产生的 jsonl / 日志是按 `.gitignore` 留在本地的原始数据，已随工作区清理移除；要复跑对照，用上面的 `bench-prompts.mjs` 重新生成，再喂给 `bench-matrix.mjs`。
 
 原始 jsonl 与日志按 `.gitignore` 留在本地（`bench/*.jsonl`、`bench/*.log`），只提交结论文档。
