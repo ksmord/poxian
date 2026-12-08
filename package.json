@@ -90,6 +90,7 @@
     "check:runtime": "node scripts/verify-runtime.mjs normal",
     "check:page-order": "node scripts/check-page-order.mjs",
     "check:tone": "node scripts/check-tone.mjs",
+    "push:api": "node scripts/push-api.mjs",
     "release": "node scripts/publish-release.mjs"
   },
   "main": "./poxian.hooks.mjs",
