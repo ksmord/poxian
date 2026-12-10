@@ -48,6 +48,10 @@ const version = pkg.version
 function git(...a) {
   return execFileSync("git", ["-c", "safe.directory=*", ...a], { cwd: ROOT, encoding: "utf8" }).trim()
 }
+function gitZ(...a) {
+  const out = execFileSync("git", ["-c", "safe.directory=*", ...a, "-z"], { cwd: ROOT, encoding: "utf8" })
+  return out.split(String.fromCharCode(0)).filter(Boolean)
+}
 
 function die(msg) {
   console.error(`✗ ${msg}`)
@@ -73,9 +77,9 @@ async function api(method, url, payload, allow404 = false) {
 
 // 本地文件清单：已跟踪 + 未跟踪但未被 .gitignore 忽略
 function localFiles() {
-  const tracked = git("ls-files").split("\n").filter(Boolean)
-  const untracked = git("ls-files", "--others", "--exclude-standard").split("\n").filter(Boolean)
-  const deleted = new Set(git("ls-files", "--deleted").split("\n").filter(Boolean))
+  const tracked = gitZ("ls-files")
+  const untracked = gitZ("ls-files", "--others", "--exclude-standard")
+  const deleted = new Set(gitZ("ls-files", "--deleted"))
   const all = new Set([...tracked, ...untracked])
   for (const d of deleted) all.delete(d)
   return { files: [...all].sort(), deleted: [...deleted].sort() }
