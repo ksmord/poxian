@@ -40,6 +40,10 @@ fi
 mkdir -p "$TMPD" 2>/dev/null
 
 # --- 组装 proot 调用：把仓库挂到容器内 /repo ---
+# 注意：这里带 --link2symlink 是**故意的** —— npm/node 展开依赖需要它。
+# 但它会把 link() 换成符号链接，在 sdcardfs 上必失败，所以**绝不能用这个脚本跑 git**。
+# 要跑 git（commit / fetch / hash-object）请用 scripts/git-android.sh，
+# 那边不带 --link2symlink。两个用途分离，别合并。
 run_in_proot() {
   LD_LIBRARY_PATH= TMPDIR="$TMPD" PROOT_TMP_DIR="$TMPD" \
   "$PROOT" -0 -r "$ROOTFS" --link2symlink \

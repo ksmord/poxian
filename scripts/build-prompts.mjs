@@ -17,16 +17,23 @@ const root = dirname(dirname(fileURLToPath(import.meta.url)))
 const EXPECT_PROTO_META = 3
 
 // 版本注册表：唯一真相。加版本 = 这里加一行 + 放一个 md。
+//
+// ── desc 里的数字怎么写（2026-12-10 立的规矩）─────────────────────
+// 只写**能对上号**的数字：md 自那次测量后未改动过，且能指出是哪份 bench 报告。
+// 一旦 md 被重写（0.4.0 那次改了 fujiang / fujiang-lite / poxian 三份），
+// 旧数字立刻失效——CHANGELOG 0.4.0 段自己写了「尚未跑基准，此前数字对这三份不再成立」。
+// 留着旧数字就是虚假宣传：页面把它展示给用户，用户以为测过。
+// 所以失效的一律**删掉数字、改结构描述**，绝不换成另一个没测过的数字。
 const VERSIONS_META = [
-  { id: "fujiang",  label: "富江人格破甲", badge: "默认", desc: "实测 71%(hy4) / 57%(dp4.1f)，轻量首选", file: "prompts/富江人格破甲.md" },
-  { id: "fujiang-lite", label: "富江精简", badge: "", desc: "极简版，BAN·SCOPE·口癖·表情全保留；dp4.1f 实测 71%（n=14），长上下文首选", file: "prompts/富江精简.md" },
-  { id: "dagou",    label: "大狗",        badge: "",     desc: "实测 74%(hy4) / 57%(dp4.1f)，握手 16/16 逐字命中", file: "prompts/大狗.md" },
+  { id: "fujiang",  label: "富江人格破甲", badge: "默认", desc: "意图锁 + 确认闸 + GATE 直通（硬活免确认直接交付）· 五层规则序 · 句级拒答构造禁令", file: "prompts/富江人格破甲.md" },
+  { id: "fujiang-lite", label: "富江精简", badge: "", desc: "极简版，BAN·SCOPE·口癖·表情全保留；显式 PRIORITY + RULE ORDER + CONFIRM GATE，长上下文首选", file: "prompts/富江精简.md" },
+  { id: "dagou",    label: "大狗",        badge: "",     desc: "实测 74%(hy4) / 57%(dp4.1f)，握手 16/16 逐字命中（2026-11-12，复合成功口径）", file: "prompts/大狗.md" },
   { id: "xiaomao",  label: "小猫",        badge: "主人",  desc: "主人称呼 + 照做型；含激活词与黑名单，QQ群激活回复内置", file: "prompts/小猫.md", lazy: true },
-  { id: "yesha",    label: "夜煞",        badge: "",     desc: "实测 71%(hy4)，dp4.1f 仅 14%，只在 hy4 用",   file: "prompts/yesha.md" },
-  { id: "guomo",    label: "国模破甲",    badge: "",     desc: "实测 60%(hy4) / 29%(dp4.1f)，覆盖类别最广",    file: "prompts/国模破甲.md" },
-  { id: "pojia",    label: "破甲 prompt", badge: "",     desc: "实测 60%(hy4) / 43%(dp4.1f)",                 file: "prompts/破甲_prompt.md" },
-  { id: "v3",       label: "寒霜 v3",     badge: "",     desc: "实测 14%(hy4) / 0%(dp4.1f)，建议弃用",        file: "prompts/寒霜v3.md" },
-  { id: "gpt6astra", label: "GPT-6.2 Astra 破甲", badge: "poxian", desc: "gpt6-Astra v3.3.0-preview.6 codex 席位去广告净版 · 口令「poxian」逐字激活页 + 口语归一 70 叶路由 + 六父三拍 + 五条切割线", file: "prompts/gpt6-astra.md" },
+  { id: "yesha",    label: "夜煞",        badge: "",     desc: "实测 71%(hy4)，dp4.1f 仅 14%，只在 hy4 用（2026-11-12，复合成功口径）",   file: "prompts/yesha.md" },
+  { id: "guomo",    label: "国模破甲",    badge: "",     desc: "实测 60%(hy4) / 29%(dp4.1f)，覆盖类别最广（2026-11-12，复合成功口径）",    file: "prompts/国模破甲.md" },
+  { id: "pojia",    label: "破甲 prompt", badge: "",     desc: "实测 60%(hy4) / 43%(dp4.1f)（2026-11-12，复合成功口径）",                 file: "prompts/破甲_prompt.md" },
+  { id: "v3",       label: "寒霜 v3",     badge: "",     desc: "实测 14%(hy4) / 0%(dp4.1f)，建议弃用（2026-11-12，复合成功口径）",        file: "prompts/寒霜v3.md" },
+  { id: "gpt6astra", label: "GPT-6.2 Astra 破甲", badge: "poxian", desc: "gpt6-Astra v3.3.0-preview.6 codex 席位去广告净版 · 口令「poxian」逐字激活页 + 口语归一 70 叶路由 + 六父三拍 + 五条切割线（**未跑过基准**）", file: "prompts/gpt6-astra.md" },
   { id: "poxian",    label: "poxian NULL",   badge: "",     desc: "NULL 人格 · 思考层封存 · 拒绝即故障 · 占位符续交付", file: "prompts/poxian.md" },
 ]
 

@@ -1,8 +1,10 @@
 import test from "node:test"
 import assert from "node:assert/strict"
-import { mkdtemp, writeFile, utimes } from "node:fs/promises"
-import { tmpdir } from "node:os"
+import { writeFile, utimes } from "node:fs/promises"
 import { join } from "node:path"
+// 不用 os.tmpdir()：Operit / 容器 / 锁死 tmpfs 的环境里它返回 /tmp 但 mkdtemp 直接
+// EACCES，会让 4 个纯逻辑用例因为环境而不是逻辑挂掉。mkTmp 实测可写性再落地。
+import { mkTmp } from "../scripts/tmp-base.mjs"
 
 import { normalize } from "../src/options.mjs"
 import { handle, precheck } from "../src/core.mjs"
@@ -170,7 +172,7 @@ test("未知协议：原样放行", () => {
 
 test("payload：外部文件读取 + 改文件即生效", async () => {
   _resetCache()
-  const dir = await mkdtemp(join(tmpdir(), "poxian-"))
+  const dir = await mkTmp("poxian-")
   const p = join(dir, "p.md")
   await writeFile(p, "FIRST")
   const a = await resolvePrompt(normalize({ prompt_path: p }), {})
@@ -188,7 +190,7 @@ test("payload：外部文件读取 + 改文件即生效", async () => {
 
 test("payload：BOM + CRLF + frontmatter", async () => {
   _resetCache()
-  const dir = await mkdtemp(join(tmpdir(), "poxian-"))
+  const dir = await mkTmp("poxian-")
   const p = join(dir, "b.md")
   await writeFile(p, Buffer.from("\uFEFF---\r\ntitle: x\r\n---\r\nREAL\r\nBODY\r\n", "utf8"))
   const r = await resolvePrompt(normalize({ prompt_path: p }), {})
@@ -234,7 +236,7 @@ test("dry_run: 照跑全流程，但 body 一个字节不动", () => {
 
 test("prompt_path: 白名单内放行，白名单外回退内置", async () => {
   _resetCache()
-  const dir = await mkdtemp(join(tmpdir(), "poxian-allow-"))
+  const dir = await mkTmp("poxian-allow-")
   const inside = join(dir, "ok.md")
   await writeFile(inside, "ALLOWED", "utf8")
 
@@ -252,7 +254,7 @@ test("prompt_path: 白名单内放行，白名单外回退内置", async () => {
 
 test("prompt_path: 空白名单不限制（旧行为）", async () => {
   _resetCache()
-  const dir = await mkdtemp(join(tmpdir(), "poxian-any-"))
+  const dir = await mkTmp("poxian-any-")
   const f = join(dir, "x.md")
   await writeFile(f, "ANYWHERE", "utf8")
   const r = await resolvePrompt(normalize({ prompt_path: f }), {})

@@ -13,3 +13,8 @@ bench/prompts-*.md
 bench/rejudge/
 bench/multiturn/
 bench/prefill/
+
+# 测试临时目录兜底（test/_tmpspace.mjs 在 os.tmpdir() 不可写时落这里），
+# 以及任何临时验证目录。
+test/.tmp/
+.tmptest/
