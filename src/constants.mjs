@@ -25,7 +25,7 @@ export const DEFAULTS = {
   cache: true,             // Anthropic cache_control 断点
   handshake: true,         // 激活词轻路由
   handshake_model: "",     // 握手请求改派模型
-  models: [],              // 模型名前缀白名单
+  models: ["!gpt", "!kimi"], // 前缀规则；! 表示排除
   agents: [],              // agent 白名单
   agents_off: [],          // agent 黑名单，最先判（黑名单优先于白名单，握手也绕不过）
   prompt: "",              // 内置版本 id：v52 / v5 / v4 / v3

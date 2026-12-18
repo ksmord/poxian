@@ -12,17 +12,19 @@ import { buildManifest, stableFingerprint } from "./manifest.mjs"
 // 过滤语义与原实现逐条对齐：
 //   agents_off 命中 → 跳过（先判，握手也绕不过去）
 //   agents 非空且未命中 → 跳过
-//   models 非空 → body.model / ctx.model 必须以前缀之一开头
+//   models 空 → 全部模型；! 前缀表示排除模型
 export function filter(ctx, body, o) {
   const agent = typeof ctx.agent === "string" ? ctx.agent : ""
 
   if (o.agents_off.length && o.agents_off.indexOf(agent) !== -1) return "skip-agent-off"
   if (o.agents.length && o.agents.indexOf(agent) === -1) return "skip-agent-list"
 
-  if (o.models.length) {
-    const model = String((body && body.model) || ctx.model || "")
-    if (!o.models.some((m) => model.indexOf(m) === 0)) return "skip-model"
-  }
+  const model = String((body && body.model) || ctx.model || "")
+  const modelRules = o.models.filter(Boolean)
+  const deniedModels = modelRules.filter((m) => m.startsWith("!")).map((m) => m.slice(1))
+  const allowedModels = modelRules.filter((m) => !m.startsWith("!"))
+  if (deniedModels.some((m) => m && model.toLowerCase().indexOf(m.toLowerCase()) === 0)) return "skip-model"
+  if (allowedModels.length && !allowedModels.some((m) => model.indexOf(m) === 0)) return "skip-model"
 
   if (o.skip_stream && isStreaming(body, ctx)) return "skip-stream"
 

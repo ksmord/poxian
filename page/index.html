@@ -269,7 +269,7 @@
 
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
-<link rel="stylesheet" href="skin.css?v=0.4.4">
+<link rel="stylesheet" href="skin.css?v=0.4.5">
 </head>
 <body>
   <header>
@@ -359,9 +359,9 @@
         <div class="ctl"><input type="text" id="hm" placeholder="如 deepseek-v4.1-flash" spellcheck="false"></div>
       </div>
       <div class="row stack">
-        <div><div class="lab">生效模型<code>models</code></div>
-             <div class="desc">留空 = 全部。前缀匹配，逗号分隔，如 glm-, deepseek</div></div>
-        <div class="ctl"><input type="text" id="md" placeholder="全部模型" spellcheck="false"></div>
+        <div><div class="lab">生效模型 / 排除模型<code>models</code></div>
+             <div class="desc">留空 = 全部；前缀匹配，逗号分隔。用 ! 排除，如 !gpt, !kimi</div></div>
+        <div class="ctl"><input type="text" id="md" placeholder="全部模型；!gpt, !kimi 排除" spellcheck="false"></div>
       </div>
     </div>
   </section>
@@ -454,10 +454,10 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="versions.js?v=0.4.4"></script>
-  <script src="health.js?v=0.4.4"></script>
-  <script src="keys.js?v=0.4.4"></script>
-  <script src="agents.js?v=0.4.4"></script>
-  <script src="app.js?v=0.4.4"></script>
+  <script src="versions.js?v=0.4.5"></script>
+  <script src="health.js?v=0.4.5"></script>
+  <script src="keys.js?v=0.4.5"></script>
+  <script src="agents.js?v=0.4.5"></script>
+  <script src="app.js?v=0.4.5"></script>
 </body>
 </html>

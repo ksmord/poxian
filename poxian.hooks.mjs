@@ -20,10 +20,27 @@ import * as latch from "./src/latch.mjs"
 import { promptSha256 } from "./src/manifest.mjs"
 import { arm, attempt, injected as noteInjected, failed as noteFailed, status } from "./src/status.mjs"
 
+// Rust 编排入口（poxian.hooks.rust.mjs）：FFI 不可用时返回 null，走纯 JS 路径。
+import { orchestrate as rustOrchestrate, onReplyOrchestrate } from "./poxian.hooks.rust.mjs"
+const orchestrate = (body, ctx) => rustOrchestrate(body, ctx)
+
 // 宿主把 status() 暴露给设置页；没有 RPC 时页面显示「通道未接通」而不是假绿。
 export { status }
 
 export async function onRequest(body, ctx) {
+  // Rust 编排优先：档位决策/路由适配走 FFI（orchestrate），payload 解析与流水线沿用本文件。
+  // FFI 不可用（返回 null）时 onRequestJs 自行重算，行为与 0.4.4 完全一致。
+  const c0 = ctx || {}
+  const rust = await orchestrate(body, ctx).catch(() => null)
+  if (rust && typeof rust.action === "string") {
+    if (rust.action === "off" || rust.action === "skip-tier") return undefined
+    // 决策传给 onRequestJs：tier/session/routePick，JS 侧不再重算 decideTier/routePick
+    c0.__poxianRust = { tier: rust.tier, session: rust.session || null, routePick: rust.route_pick || null }
+  }
+  return onRequestJs(body, ctx)
+}
+
+async function onRequestJs(body, ctx) {
   const t0 = Date.now()
   const c = ctx || {}
   let o = normalize(c.options)
@@ -31,15 +48,17 @@ export async function onRequest(body, ctx) {
 
   if (!o.enabled) return undefined
 
-  // 进入链路之前先拍指纹。放行时用它与当前 body 比对，
-  // 证明「本插件确实一个字节都没动」——这是 off 语义的地基。
-  // 只有开了 dry_run 或日志时才拍，免得热路径上白付一次序列化。
-  const beforeSha = o.log || o.dry_run ? snapshotBody(body) : null
-
   // 前置判定先跑：skip-* 类请求连 stat 都不做，直接放行。
   // 旧版是“先解析载荷再过滤”，被 agents_off 挡掉的流量也要白付一次 IO。
   const pre = precheck(body, c, o)
   if (pre) {
+    // 指纹只在真正要走放行留证的这一支里拍。
+    // 早前它在函数入口无条件拍（log 默认为 true → 每个请求都拍），
+    // 但唯一的消费者就是下面这个 record()，走注入的请求从没读过它，
+    // 等于给 99% 的流量白付一次全报文稳定序列化（实测 73.51 µs）。
+    // precheck 是纯读（filter 只读 o.agents / body.model），body 到这里一个字节没动，
+    // 所以把 beforeSha 挪进这一支，值与原来逐字节相同。
+    const beforeSha = o.log || o.dry_run ? snapshotBody(body) : null
     record(o, c, {
       action: pre.action,
       src: null,
@@ -56,11 +75,31 @@ export async function onRequest(body, ctx) {
   attempt()                                 // 新增：进入注入链路
 
   // ============ 注入档位 ============
-  // always 是默认：每轮全量，与 0.2.7 完全一致。
-  // tiered / on_refusal 才走锁存与骨架。任何判定异常都回全量——省钱不能省出人格消失。
+  // Rust orchestrate 已经定过档（见 onRequest 入口）：把决策落进来，JS 不再重算。
+  // 决策载体：ctx.__poxianRust = { tier, session, routePick }。
   let tier = "full"
   let key = null
-  if (o.inject_mode !== "always") {
+  const rustDecision = c.__poxianRust
+  if (rustDecision) {
+    tier = rustDecision.tier
+    key = rustDecision.session || null
+    if (tier === "skeleton") {
+      // 骨架必须是实测过的载荷，默认 fujiang-lite（897 tok）；
+      o = o.skeleton_path
+        ? { ...o, prompt: "", prompt_path: o.skeleton_path, on_prompt: "" }
+        : { ...o, prompt: o.skeleton_prompt, prompt_path: "", on_prompt: "" }
+    }
+    if (tier === "full" && key && latch.hit(key, t0)) {
+      // 锁存命中 = 上一轮刚拒过。历史里多半留着模型自己那句「我不能」，
+      // 不删掉就注入，模型会照着自己上一句再拒一遍。
+      o = { ...o, enable_message_filter: true, strip_deny_assistant: true }
+    }
+    try {
+      c.state = c.state && typeof c.state === "object" ? c.state : {}
+      c.state.latchKey = key
+      c.state.latchTier = tier
+    } catch {}
+  } else if (o.inject_mode !== "always") {
     try {
       key = sessionKey(body, c)
       tier = decideTier(body, o, key, t0)
@@ -104,7 +143,11 @@ export async function onRequest(body, ctx) {
   // 结果 `recommend is not defined`（漏 import）潜伏了一整轮：开关看着开了，载荷永远是原配置。
   // 兜底会让「主流程坏了」表现为「功能没生效」，这比直接抛出去危险得多。
   let routePick = null
-  if (o.route_adapt === true && !o.on_prompt) {
+  if (rustDecision?.routePick) {
+    // Rust orchestrate 已做路由适配（含 body.model || c.model 归一），直接用
+    routePick = rustDecision.routePick
+    o = { ...o, prompt: routePick.id, prompt_path: "" }
+  } else if (o.route_adapt === true && !o.on_prompt) {
     routePick = recommend(String((body && body.model) || c.model || ""))
     if (routePick) {
       o = { ...o, prompt: routePick.id, prompt_path: "" }
@@ -119,10 +162,13 @@ export async function onRequest(body, ctx) {
     // buildManifest 的 tier/src/promptSha256/bytes 与这里手算的同名字段互相覆盖
     // （meta 展开在最后，null 值会盖掉真实值）。解构出来单独记，不进 ...meta。
     const { written, manifest, ...meta } = r.meta || {}
+    // 同一个 payload.text 在本函数里被算三次 sha256（noteInjected / payload_sha256 /
+    // buildManifest 的 inspectPrompt），三次结果逐字相同。算一次，传下去。
+    const promptSha = promptSha256(payload.text)
     // core.mjs 的 action 有 inject / handshake / skip-* / 各 verdict，
     // 只有真正写出 system 的两次才算 injected，其余是正常放行。
     if (r.action === "inject" || r.action === "handshake") {
-      noteInjected({ action: r.action, src: payload.source, sha256: promptSha256(payload.text) })
+      noteInjected({ action: r.action, src: payload.source, sha256: promptSha })
     }
     record(o, c, {
       action: r.action,
@@ -131,7 +177,7 @@ export async function onRequest(body, ctx) {
       ...(key ? { session: key } : {}),
       bytes: Buffer.byteLength(written || payload.text, "utf8"),
       payload_bytes: payload.bytes,
-      payload_sha256: promptSha256(payload.text),
+      payload_sha256: promptSha,
       ...(payload.oversize ? { oversize: true, requested_bytes: payload.requested_bytes } : {}),
       ...(payload.path_blocked ? { path_blocked: true } : {}),
       // 路由适配的决策进日志：事后要能回答「这台机器上为什么用了这份载荷」。
@@ -162,6 +208,25 @@ export async function onResponse(reply, ctx) {
   const o = normalize(c.options)
 
   if (!o.enabled) return
+
+  // Rust 编排优先：judge + latchStep（arm/clear/阶梯记账）走 FFI（on_reply）。
+  // FFI 不可用或返回 null 时回落到下方 JS latchStep——锁存不会断。
+  if (o.inject_mode !== "always") {
+    const rust = await onReplyOrchestrate(reply, ctx).catch(() => null)
+    if (rust && typeof rust === "object") {
+      if (rust.latch === "arm" && rust.session) {
+        try {
+          if (c.state && typeof c.state === "object") {
+            c.state.latchArmed = true
+            c.state.lastStrikes = rust.strikes
+          }
+        } catch {}
+        return // Rust 侧已记录（observe），JS latchStep 不再重复 arm
+      }
+      if (rust.latch === "clear") return // 同上，clear 已完成
+      // rust === null 语义：无 latchKey 或 always 模式，继续走 JS 探针
+    }
+  }
 
   // 拒答锁存：与探针无关，探针全关也要跑——它是 tiered / on_refusal 两档的唯一输入。
   // 放在探针的 early return 之前，否则「只看探针」的旧配置下锁存永远拿不到喂养。

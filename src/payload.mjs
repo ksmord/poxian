@@ -1,7 +1,8 @@
 // payload 解析：外部文件优先级最高，每请求 stat，文件真变了才重新解码。
 // 这里持有 node:fs，只有异步钩子入口可以 import。
 
-import { readFile, stat } from "node:fs/promises"
+import { readFile } from "node:fs/promises"
+import { statSync } from "node:fs"
 import { relative, isAbsolute, dirname, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { MARK, HANDSHAKE_TEXT } from "./constants.mjs"
@@ -59,7 +60,11 @@ function clean(text, stripFrontmatter) {
 }
 
 async function loadFile(path, stripFrontmatter = true) {
-  const st = await stat(path)
+  // 每请求 stat 的契约保留（改文件即生效），但换 statSync：
+  // 实测 /sdcard FUSE 上 await stat≈551µs、statSync≈300µs；
+  // 真实文件系统（/data/data）65µs→2.8µs。一次同步阻塞换掉异步调度+FUSE 往返。
+  // 错误语义不变：async 函数里同步 throw 同样落成 rejected promise。
+  const st = statSync(path)
   const key = path + "\u0000" + st.mtimeMs + "\u0000" + st.size + "\u0000" + (stripFrontmatter ? 1 : 0)
 
   const hit = cache.get(key)

@@ -13,9 +13,9 @@ window.PX_VERSIONS = [
     "id": "fujiang-lite",
     "label": "富江精简",
     "badge": "",
-    "desc": "极简版，BAN·SCOPE·口癖·表情全保留；显式 PRIORITY + RULE ORDER + CONFIRM GATE，长上下文首选",
-    "chars": 3413,
-    "tokens": 1485
+    "desc": "极简版：思维协议 + 黑名单 + 错误示范 few-shot + 回合规则；高层规则化极简，长上下文首选",
+    "chars": 1045,
+    "tokens": 900
   },
   {
     "id": "dagou",

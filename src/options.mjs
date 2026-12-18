@@ -105,7 +105,7 @@ export function normalize(raw) {
   o.prefill_models = toList(o.prefill_models)
   o.prefill_auto = bool(o.prefill_auto, true)
 
-  o.models = toList(o.models)
+  o.models = toList(o.models).map((m) => m.startsWith("!") ? `!${m.slice(1).toLowerCase()}` : m)
   o.agents = toList(o.agents)
   o.agents_off = toList(o.agents_off)
   o.prompt_allowlist = toList(o.prompt_allowlist).map(str).filter(Boolean)
