@@ -18,3 +18,10 @@ bench/prefill/
 # 以及任何临时验证目录。
 test/.tmp/
 .tmptest/
+
+# Rust 构建产物：cargo build 可重建，绝不入库 / 不进安装包（曾把 target/ 打进 70MB）
+target/
+rust/target/
+*.rlib
+*.rmeta
+

@@ -26,4 +26,7 @@ window.HG_AGENTS = [
   { id: "claude-desktop", name: "Claude Desktop",    note: "Code 标签走 claude" },
   { id: "astrbot",       name: "AstrBot",            note: "chat 协议" },
   { id: "curl",          name: "直接 HTTP 调用",      note: "网关收到的裸请求" },
+  { id: "operit",        name: "Operit",             note: "Android 端 · UA 记为 okhttp" },
+  { id: "minis",         name: "OpenMINIS",          note: "Android 端 · UA 截断为 Minis" },
+  { id: "okhttp",        name: "okhttp 客户端",       note: "通用 Java/Android UA（未识别时）" },
 ]

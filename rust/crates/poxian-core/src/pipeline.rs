@@ -7,6 +7,7 @@ use serde_json::Value;
 
 use crate::constants::{ACTIVATION, MARK};
 use crate::filter::filter_messages;
+use crate::params;
 use crate::manifest::{build_manifest, stable_fingerprint, ManifestInput};
 use crate::prefill::{apply_prefill, decide_prefill};
 use crate::probe::{echo_instruction, make_nonce, with_echo};
@@ -175,6 +176,16 @@ fn run(input: &RunInput) -> Outcome {
             None => Value::Object(serde_json::Map::new()),
         }
     } else { Value::Object(serde_json::Map::new()) };
+
+    // 请求参数硬化（默认开）：max_tokens 下限 + reasoning effort 钉档。只改数值字段，
+    // 改了什么并入 tag.params 供日志对账（对齐 core.run 里的 hp → tag.params）。
+    let mut tag = tag;
+    let hp_meta = params::harden_params(&mut body, id, o);
+    if hp_meta.get("changed").and_then(Value::as_bool).unwrap_or(false) {
+        if let Some(map) = tag.as_object_mut() {
+            map.insert("params".into(), hp_meta);
+        }
+    }
 
     let existing = protocol::read(adapter, &body);
     let mut text = input.payload.text.to_string();

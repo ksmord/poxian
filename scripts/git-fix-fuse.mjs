@@ -20,7 +20,7 @@
 //   verify-pack ok  git verify-pack -v 末行含 ": ok"
 
 import { execFileSync } from "node:child_process"
-import { readFileSync, readdirSync, renameSync, unlinkSync, existsSync, statSync, lstatSync, mkdirSync } from "node:fs"
+import { readFileSync, readdirSync, renameSync, unlinkSync, existsSync, lstatSync, mkdirSync } from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 import { createHash } from "node:crypto"

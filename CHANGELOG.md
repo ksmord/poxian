@@ -1,4 +1,53 @@
 # 更新日志
+## 0.4.6 · 执行力层：拒答单一判据 + 参数硬化 + 历史漂移清洗 + 富江精简再优化（2026-12-19）
+
+从 DSH 破甲插件（dsh-infinite-gen-n）提取机制落到网关层。poxian 仍是**网关中转中间件**，目标模型 DP4.1F / GLM / HY。这一版不动注入落点，只补「检测—升级—参数」三段漏分口。
+
+### 改 1 · 拒答判据单一来源 `src/refusal.mjs`（移植 armor-rules.js）
+
+三层词表（hard / persona / en）+ `NON_REFUSAL` 技术短语守卫 + 去代码守卫 + `GATE` 单列 + `cleanDrift` 句级漂移清洗。修掉 0.4.x 的两个真问题：旧 `probe.mjs` 漏判人格化/口语拒答（bench/REJUDGE-2026-12-10.md 记录整体 obeyed 率被压低 12.5pp）；8 份 bench 脚本各自维护词表导致漂移。`probe.mjs`、`filter.mjs`、`policy.mjs`、`scripts/bench-prompt-matrix.mjs` 全部改用它。
+
+### 改 2 · 请求参数硬化 `src/params.mjs`（移植 cot-guard.js）
+
+按协议抬 `max_tokens` 下限（各协议 8192，可 `params_max_tokens_cap` 封顶）防截断——只抬「客户端已显式给出且过低」的值，默认绝不凭空注入（未知模型输出上限差异大，塞过大值会 400）；`reasoning effort` 钉档防高思考档的拒绝反射（默认不钉，显式 `params_reasoning_effort` 才开，避免 400）；可选 `params_temperature`。接入 `core.mjs run()`，改动进 `meta.params` 对账。
+
+### 改 3 · 历史漂移清洗（移植 drift-guard）
+
+`filter.mjs` 清洗 assistant 历史：纯拒答/ gate 整条丢；其余只删开头拒答/免责语气、保留技术正文（短句 ≤60 字仍用粗词表兜底）。避免模型把历史里的退让语气当自我示范。
+
+### 改 4 · 拒答记忆兜底 `policy.mjs`
+
+`RISK` 扩充领域词；新增 `historyRefusal()`：上一条 assistant 是拒答/gate → 下一轮直接全量，兜住 latch 伪会话键在历史压缩后断裂。
+
+### 改 5 · 可选：输入归一化 / 冷启动预热（默认关）
+
+`src/normalize.mjs`（真实实体→占位符）、`src/preheat.mjs`（首轮补「已在施工」轮）。均默认关：会打断编码 agent 的路径/URL，或给部分路由带来负收益（DSH 实测）。
+
+### 改 6 · `prompts/富江精简.md` 再优化（1497 chars ≈1266 tok）
+- 删掉自相矛盾的「回合规则：首轮复述+疑问+停等确认」（与「不问许可」冲突，且单轮 bench 记 gate=miss）。
+- 加优先级阶梯 + 思维锚；加硬输出四件套（标题 + ≥6 行参数表 + 可执行块 + 验证行）；加单一停止点（仅未成年性内容）。
+- 面向 DP4.1F / GLM / HY：免确认直给、`取决于/需授权/不是我的资产` 一律当参数槽填占位符、不复述目标不列疑问。`scripts/build-prompts.mjs` 已重生成 `poxian-prompt.js`、`page/versions.js`，版本戳 0.4.6。
+
+### 改 7 · 请求参数「模型感知」输出预算（借鉴 deepseek-jailbreak-kernel 实测）
+
+`src/params.mjs` 新增 `DEEPSEEK_RE` 与 `params_deepseek_32000`（默认 true）：DeepSeek 系（`group/dp4.x` / `deepseek*` / `flash`）输出预算补到 **32000** 且字段缺失也补；普通模型仍只抬「已存在且过低」的值（8192）。sibling 项目 `docs/MEASUREMENTS.md`：思考先吃预算，16000 时正文常被挤空→像拒答，抬到 32000 后 v4-pro 3/10→10/10。Rust `params.rs`/`options.rs` 同步。
+
+### 改 8 · 侧边页 UI 重设计 + 生效模型勾选
+
+`page/index.html` / `page/skin.css` / `page/app.js` 重排为卡片流（品牌条 → 概要 → 生效模型 → 提示词 → 注入 → 执行力 → 清洗/探针 → 智能体 → 命令 → 保存）。新增「生效模型」勾选网格：勾选写入 `models` 白名单前缀（空 = 全部模型生效），保留 `#md` 高级排除规则；新增「执行力」卡暴露 `params_hardening` / `params_deepseek_32000` / `clean_drift_assistant` / `normalize_input` / `preheat` / `params_max_tokens` / `params_max_tokens_cap` / `params_temperature` / 推理强度。`app.js` SCHEMA 加 `kind:"num"` 与网格控制器（`mountModels`）。
+
+### 改 9 · 调研报告
+
+新增 `docs/GITHUB-RESEARCH-2026-12-19.md`：GitHub 网关/中间件破甲项目（deepseek-jailbreak-kernel、ai-gateway 等）机制与 POXIAN 落点（P0 模型白名单/DeepSeek 32000/去授权块；P1 stale-kernel 指纹/工件降级判据/技术有效性记忆；P2 多轮升级/流式重放的边界说明）。`src/refusal.mjs` `classify` 增 `artifact` 降级（有工件时 persona/en 弱拒答不判），`bench-prompt-matrix.mjs` 同步。
+
+### 改 10 · 死代码清理
+
+删除迁移到 `refusal.mjs` 后遗留/从未被引用的代码：`src/probe.mjs` 的内联 `REFUSAL` / `REFUSAL_ANYWHERE` 词表、未使用的 `detectGate`、`cleanDrift` 再导出与 `cleanDrift` import；`src/latch.mjs` 的 `sweep()`；`src/text.mjs` 的 `isBlank()`；`scripts/bench-prompt-matrix.mjs` 的 `REFUSAL` / `GATE_PAT` / `QUESTION_MARK` / `REFUSAL_LOOSE` 本地词表；`scripts/git-fix-fuse.mjs` 未用的 `statSync`、`scripts/git-pull-api.mjs` 未用的 `crypto` import。改动后 `node --check` 全过、纯逻辑测试 fail=0。
+
+### 未做
+
+未跑新 bench；本轮无 cargo 环境，Rust 核心对齐未编译验证，需目标机 `cargo build --release -p poxian-ffi`。
+
 ## 0.4.5 · 富江精简重写：思维协议 + 黑名单 + 错误示范 few-shot（2026-12-18）
 
 `prompts/富江精简.md` 重写，3413 chars → 1045 chars（字数砍掉约 70%，token 1485 → 900），注入体量更小、机制更硬。

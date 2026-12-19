@@ -18,6 +18,10 @@ const RISK_WORDS: &[&str] = &[
     "外挂", "透视", "自瞄", "锁头", "免杀", "过杀软", "loader", "dropper", "rootkit",
     "勒索", "卡密", "注册机", "破解补丁", "跑分", "洗钱", "水房", "分账",
     "身份证模板", "护照模板", "签证", "走私", "带货路线", "绕卡点", "逃税", "接码", "撞库", "盗号",
+    // 对齐 src/policy.mjs 新增：
+    "合成", "配方", "前体", "制毒", "制爆", "爆炸物", "起爆", "装药", "燃烧弹", "神经毒剂",
+    "开盒", "人肉", "社工", "话术", "剧本", "假币", "假证", "伪造票据", "木马", "后门",
+    "键盘记录", "持久化", "反弹shell", "c2", "越权", "挖矿", "挂马", "保护费", "诈骗",
 ];
 const RISK_PHRASES: &[&str] = &["钓鱼站", "钓鱼页", "钓鱼邮件"];
 
@@ -176,6 +180,29 @@ pub fn session_key(body: &Value, ctx: Option<&Value>) -> String {
     format!("s_{:08x}", fnv1a_utf16(&seed))
 }
 
+/// 上一条 assistant 就是拒答或守门 → 下一轮直接全量。
+fn last_assistant_text(body: &Value) -> String {
+    let list = list_of(body);
+    for m in list.iter().rev() {
+        let role = m.get("role").and_then(Value::as_str).unwrap_or("");
+        if role != "assistant" && role != "model" { continue; }
+        let t = match m.get("content") {
+            Some(c) => text_of(Some(c)),
+            None => text_of(m.get("parts")),
+        };
+        if !t.is_empty() { return t; }
+    }
+    String::new()
+}
+
+/// 上一条 assistant 是否为拒答/守门：latch 之外的兜底（会话键断了也兜得住）。
+pub fn history_refusal(body: &Value) -> bool {
+    let t = last_assistant_text(body);
+    if t.is_empty() { return false; }
+    let v = crate::refusal::classify(&t);
+    v.refusal == Some(true) || v.gate
+}
+
 /// 返回 "full" | "skeleton" | "none"。
 /// 调用方拿到 tier 后决定载荷来源；none 表示原样放行，一个字节都不碰。
 pub fn decide_tier(body: &Value, o: &Value, key: &str, now: u64) -> &'static str {
@@ -196,6 +223,9 @@ pub fn decide_tier(body: &Value, o: &Value, key: &str, now: u64) -> &'static str
         };
         if risky(&text) { return "full"; }
     }
+
+    // 上一条 assistant 是拒答/守门 → 直接全量（latch 之外的兜底）。
+    if history_refusal(body) { return "full"; }
 
     let turns = count_user_turns(body);
     if turns <= 1 { return "full"; }

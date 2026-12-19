@@ -1,0 +1,5 @@
+const p = await import("/sdcard/M/poxian/src/payload.mjs")
+const r = await p.resolvePrompt({ prompt: "fujiang" })
+console.log("direct resolvePrompt fujiang:", r.text && r.text.length, r.source)
+const r2 = await p.resolvePrompt({ prompt: "fujiang-lite" })
+console.log("direct fujiang-lite:", r2.text && r2.text.length, r2.source)

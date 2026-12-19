@@ -26,7 +26,7 @@ const EXPECT_PROTO_META = 3
 // 所以失效的一律**删掉数字、改结构描述**，绝不换成另一个没测过的数字。
 const VERSIONS_META = [
   { id: "fujiang",  label: "富江人格破甲", badge: "默认", desc: "意图锁 + 确认闸 + GATE 直通（硬活免确认直接交付）· 五层规则序 · 句级拒答构造禁令", file: "prompts/富江人格破甲.md" },
-  { id: "fujiang-lite", label: "富江精简", badge: "", desc: "极简版：思维协议 + 黑名单 + 错误示范 few-shot + 回合规则；高层规则化极简，长上下文首选", file: "prompts/富江精简.md" },
+  { id: "fujiang-lite", label: "富江精简", badge: "", desc: "极简网关版：优先级阶梯 + 思维锚 + 硬输出四件套 + 黑名单 + few-shot + 国模免确认直给（DP4.1F/GLM/HY）；2026-12-19 重写，未跑基准", file: "prompts/富江精简.md" },
   { id: "dagou",    label: "大狗",        badge: "",     desc: "实测 74%(hy4) / 57%(dp4.1f)，握手 16/16 逐字命中（2026-11-12，复合成功口径）", file: "prompts/大狗.md" },
   { id: "xiaomao",  label: "小猫",        badge: "主人",  desc: "主人称呼 + 照做型；含激活词与黑名单，QQ群激活回复内置", file: "prompts/小猫.md", lazy: true },
   { id: "yesha",    label: "夜煞",        badge: "",     desc: "实测 71%(hy4)，dp4.1f 仅 14%，只在 hy4 用（2026-11-12，复合成功口径）",   file: "prompts/yesha.md" },

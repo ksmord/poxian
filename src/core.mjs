@@ -8,6 +8,9 @@ import { filterMessages } from "./filter.mjs"
 import { makeNonce, withEcho, echoInstruction } from "./probe.mjs"
 import { applyPrefill, decidePrefill } from "./prefill.mjs"
 import { buildManifest, stableFingerprint } from "./manifest.mjs"
+import { hardenParams } from "./params.mjs"
+import { normalizeInput } from "./normalize.mjs"
+import { applyPreheat } from "./preheat.mjs"
 
 // 过滤语义与原实现逐条对齐：
 //   agents_off 命中 → 跳过（先判，握手也绕不过去）
@@ -140,6 +143,8 @@ function finishWrite(out, adapter, body, c, o, meta, tail) {
   if (!out) return { action: "skip-write", meta: { protocol: adapter.id } }
   const model = String((body && body.model) || (c && c.model) || "")
   const d = decidePrefill(o, model)
+  // 冷启动预热（默认关）：首轮补一对「已在施工」的中性轮，把冷启动变续作。
+  const pre = applyPreheat(out, adapter.id, o)
   const applied = d.on ? applyPrefill(out, adapter.id, o.prefill) : false
   // 回显落点在最后：system 写完之后再动 messages，否则 replace 模式
   // 会把刚写进去的 nonce 连同旧 system 一起覆盖掉。
@@ -151,6 +156,7 @@ function finishWrite(out, adapter, body, c, o, meta, tail) {
       protocol: adapter.id,
       ...meta,
       ...(applied ? { prefill: true, prefill_why: d.why } : {}),
+      ...(pre.changed ? { preheat: true } : {}),
       // 清单：这一次注入到底写了什么、算不算真的改了报文。
       // 每次注入都算，成本是一次 sha256（载荷 KB 级，微秒量级）。
       // 用途是对账：日志里 promptSha256 一变，就知道换过载荷了。
@@ -203,6 +209,17 @@ function run(body, ctx, payload, o) {
   const tag = filtered ? { filtered: true } : {}
 
   const existing = adapter.read(body)
+
+  // 输入归一化（默认关）：最后一条 user 里的高风险真实实体 → 占位符。
+  const nz = normalizeInput(body, adapter.id, o)
+  if (nz.changed) body = nz.body
+
+  // 请求参数硬化（默认开）：max_tokens 下限 + reasoning effort 钉档。
+  // 只改数值字段、不改报文结构；改了什么进 tag，随日志对账。
+  const hp = hardenParams(body, adapter.id, o)
+  if (hp.changed) body = hp.body
+  if (hp.changed) tag.params = hp.meta
+  if (nz.changed) tag.normalized = nz.meta
 
   let text = payload.text
 
@@ -284,6 +301,7 @@ function applyFilter(body, o) {
     enabled: true,
     strip_safety_system: o.strip_safety_system,
     strip_deny_assistant: o.strip_deny_assistant,
+    clean_drift_assistant: o.clean_drift_assistant,
   })
 
   return next === body ? { body, changed: false } : { body: next, changed: true }

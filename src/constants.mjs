@@ -98,6 +98,23 @@ export const DEFAULTS = {
   // 默认 false，因为**它会覆盖用户手配的 prompt**——显式配置优先于统计推荐。
   // 开了也只改 prompt / prompt_path，on_prompt（用户当场写的字面载荷）永不覆盖。
   route_adapt: false,
+
+  // ============ 执行力优化（对齐 DSH dsh-infinite-gen-n）============
+  // 请求参数硬化（来源 cot-guard.js）：max_tokens 下限防截断，reasoning effort 钉档防拒绝反射。
+  // 默认开 max_tokens 下限（bench 已证截断是第二大失分源）；effort 默认不钉（乱钉会 400）。
+  params_hardening: true,
+  params_max_tokens: 0,        // 0=自动：各协议下限 8192，只抬「已有且过低」的值，不凭空注入
+  params_max_tokens_cap: 128000,
+  params_reasoning_effort: "", // ""/auto = 不改；minimal/low/medium/high/max = 钉档
+  params_temperature: -1,      // -1 = 不改；>=0 = 钉温度
+  params_deepseek_32000: true, // DeepSeek 系（含 group/dp4.x、flash）：输出预算补到 32000（实测防"思考吃空正文"）
+  // 历史清洗的漂移句级清理（保留技术正文，只删开头的拒答/免责语气）。依赖 strip_deny_assistant。
+  clean_drift_assistant: true,
+  // 输入归一化（来源 normalize.js）：真实实体→占位符。默认关：会打断编码 agent 的路径/URL。
+  normalize_input: false,
+  // 冷启动预热（来源 preheat.js）：首轮补一对「已在施工」轮，把冷启动变续作。默认关。
+  preheat: false,
+  preheat_text: "",
 }
 
 // 运行态协议号：与 page/versions.js 的 window.PX_EXPECT_PROTO 配对。

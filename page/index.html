@@ -11,55 +11,71 @@
 <script src="_magpie/bridge.js"></script>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
+  /* ============================================================
+     poxian 侧边页 · 主样式（零依赖，无外链）
+     8pt 间距体系 / 圆角 12 / 极轻阴影 / 品牌红 --accent:#a32a1e
+     ============================================================ */
   :root {
-    --bg: #f6f5f2;
-    --card: #fff;
-    --card-2: #faf9f7;
-    --fg: #1b1a18;
-    --fg-2: #3d3a36;
-    --muted: #6f6a63;
-    --faint: #a09a92;
-    --line: #e6e2db;
-    --line-2: #efecE6;
+    --bg: #f4f1ec;
+    --bg-2: #eae4da;
+    --card: #fffdfa;
+    --card-2: #f6f2ea;
+    --fg: #1a1712;
+    --fg-2: #3b352d;
+    --muted: #6f675c;
+    --faint: #9f9587;
+    --line: #e4ddd2;
+    --line-2: #efe9df;
+
     --accent: #a32a1e;
-    --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--card));
-    --ok: #2f7d4f;
-    --warn: #a06a12;
+    --accent-2: #c2452f;
+    --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--card));
+    --ok: #2c7a4b;
+    --warn: #9a6512;
+
     --radius: 12px;
-    --mono: ui-monospace, SFMono-Regular, Menlo, monospace;
-    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    --radius-sm: 8px;
+    --gap: 8px;
+    --shadow-card: 0 1px 2px rgba(40, 26, 14, .04), 0 8px 22px -16px rgba(40, 26, 14, .40);
+    --mono: ui-monospace, SFMono-Regular, Menlo, "Cascadia Mono", monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
   }
-  /* 暗色：优先听 magpie 的 data-theme，没有桥接时跟系统 */
   html[data-theme="dark"] {
-      --bg: #131211;
-      --card: #1b1a18;
-      --card-2: #201e1c;
-      --fg: #f0ede8;
-      --fg-2: #cfcac2;
-      --muted: #9a948b;
-      --faint: #6d675f;
-      --line: #2c2926;
-      --line-2: #262320;
-      --accent: #d8674f;
-      --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--card));
-      --ok: #6cc08a;
-      --warn: #d9a44a;
+    --bg: #121110;
+    --bg-2: #1a1816;
+    --card: #1b1a17;
+    --card-2: #22201c;
+    --fg: #f0ede7;
+    --fg-2: #d0cabf;
+    --muted: #9a9285;
+    --faint: #6d665b;
+    --line: #2c2925;
+    --line-2: #262320;
+    --accent: #d8674f;
+    --accent-2: #e07a61;
+    --accent-soft: color-mix(in srgb, var(--accent) 18%, var(--card));
+    --ok: #6cc08a;
+    --warn: #d9a44a;
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, .40), 0 10px 26px -18px rgba(0, 0, 0, .70);
   }
   @media (prefers-color-scheme: dark) {
     html:not([data-theme]) {
-      --bg: #131211;
-      --card: #1b1a18;
-      --card-2: #201e1c;
-      --fg: #f0ede8;
-      --fg-2: #cfcac2;
-      --muted: #9a948b;
-      --faint: #6d675f;
-      --line: #2c2926;
+      --bg: #121110;
+      --bg-2: #1a1816;
+      --card: #1b1a17;
+      --card-2: #22201c;
+      --fg: #f0ede7;
+      --fg-2: #d0cabf;
+      --muted: #9a9285;
+      --faint: #6d665b;
+      --line: #2c2925;
       --line-2: #262320;
       --accent: #d8674f;
-      --accent-soft: color-mix(in srgb, var(--accent) 16%, var(--card));
+      --accent-2: #e07a61;
+      --accent-soft: color-mix(in srgb, var(--accent) 18%, var(--card));
       --ok: #6cc08a;
       --warn: #d9a44a;
+      --shadow-card: 0 1px 2px rgba(0, 0, 0, .40), 0 10px 26px -18px rgba(0, 0, 0, .70);
     }
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -67,79 +83,132 @@
   body {
     background: var(--bg);
     color: var(--fg);
-    font: 14px/1.55 var(--sans);
-    padding: 0 14px calc(96px + env(safe-area-inset-bottom));
-    max-width: 620px;
+    font: 14px/1.5 var(--sans);
+    padding: 0 12px calc(96px + env(safe-area-inset-bottom));
+    max-width: 720px;
     margin: 0 auto;
     -webkit-font-smoothing: antialiased;
   }
 
-  /* ---------- header ---------- */
-  header {
-    display: flex; align-items: center; gap: 11px;
-    padding: 18px 0 14px;
-  }
-  header img, .logo {
-    width: 40px; height: 40px; border-radius: 11px; flex: none;
-    box-shadow: 0 4px 14px rgba(0,0,0,.14);
-  }
-  .h-title { min-width: 0; flex: 1; }
-  h1 { margin: 0; font-size: 17px; font-weight: 650; letter-spacing: -.2px; display: flex; align-items: center; gap: 7px; }
-  h1 .ver { font: 500 11px/1 var(--mono); color: var(--muted); background: var(--card); border: 1px solid var(--line); padding: 3px 6px; border-radius: 6px; }
-  .h-sub { font-size: 11.5px; color: var(--muted); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
+  /* ---------- 品牌条 ---------- */
+  .brand { display: flex; align-items: center; gap: 12px; padding: 16px 2px 12px; }
+  .brand .logo { width: 42px; height: 42px; border-radius: 12px; flex: none; box-shadow: 0 4px 14px rgba(0,0,0,.14); }
+  .brand-txt { flex: 1; min-width: 0; }
+  .brand-name { margin: 0; font-size: 17px; font-weight: 680; letter-spacing: -.2px; display: flex; align-items: center; gap: 7px; }
+  .brand-name .ver { font: 600 10.5px/1 var(--mono); color: var(--muted); background: var(--card); border: 1px solid var(--line); padding: 3px 6px; border-radius: 6px; }
+  .brand-sub { font-size: 11px; color: var(--faint); margin-top: 2px; }
   .status {
-    flex: none; font-size: 11px; line-height: 1; padding: 6px 8px; border-radius: 999px;
-    border: 1px solid var(--line); background: var(--card); color: var(--muted);
-    display: inline-flex; align-items: center; gap: 5px; max-width: 44vw;
-    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    flex: none; font-size: 11px; color: var(--muted); background: var(--card);
+    border: 1px solid var(--line); border-radius: 999px; padding: 5px 10px;
+    display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; max-width: 46%;
   }
   .status::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; }
-  .status.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 34%, var(--line)); }
+  .status.ok { color: var(--ok); }
   .status.ok::before { background: var(--ok); }
-  .status.err { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 34%, var(--line)); }
+  .status.pending::before { background: var(--warn); }
+  .status.err { color: var(--warn); }
   .status.err::before { background: var(--warn); }
   .status.off::before { background: var(--faint); }
 
   /* ---------- 概要条 ---------- */
   .summary {
-    display: grid; grid-template-columns: repeat(4, 1fr);
+    display: grid; grid-template-columns: 1.25fr repeat(3, 1fr);
     background: var(--card); border: 1px solid var(--line);
-    border-radius: var(--radius); overflow: hidden; margin-bottom: 14px;
+    border-radius: var(--radius); box-shadow: var(--shadow-card);
+    overflow: hidden; margin-bottom: 12px;
   }
-  .summary div { padding: 8px 8px; border-left: 1px solid var(--line-2); min-width: 0; }
-  .summary div:first-child { border-left: 0; }
+  .summary .sum-lead { padding: 10px 12px; min-width: 0; }
+  .summary .sum-cell { padding: 10px 12px; border-left: 1px solid var(--line-2); min-width: 0; }
   .summary .k { font-size: 10px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .summary .v { font-size: 12px; font-weight: 600; margin-top: 1px; overflow-wrap: anywhere; word-break: break-word; line-height: 1.25; }
+  .summary .v { font-size: 12.5px; font-weight: 650; margin-top: 2px; overflow-wrap: anywhere; line-height: 1.25; }
+  @media (max-width: 400px) {
+    .summary { grid-template-columns: 1fr 1fr; }
+    .summary .sum-lead { grid-column: 1 / -1; border-bottom: 1px solid var(--line-2); }
+    .summary .sum-cell:first-of-type { border-left: 0; }
+  }
 
-  /* ---------- card ---------- */
-  section {
+  /* ---------- 卡片（details 折叠） ---------- */
+  .card {
     background: var(--card); border: 1px solid var(--line);
-    border-radius: var(--radius); margin-bottom: 12px; overflow: hidden;
+    border-radius: var(--radius); box-shadow: var(--shadow-card);
+    margin-bottom: 12px; overflow: hidden;
   }
-  .sec-head {
-    display: flex; align-items: baseline; gap: 8px;
-    padding: 12px 14px 9px;
+  .card > .card-head {
+    list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 8px;
+    padding: 12px 14px; user-select: none;
   }
-  .sec-head h2 { margin: 0; font-size: 13px; font-weight: 620; letter-spacing: .1px; }
-  .sec-head .hint { font-size: 11px; color: var(--faint); }
-  .sec-body { padding: 0 0 4px; }
-  .sec-body.pad { padding: 0 14px 12px; }
+  .card > .card-head::-webkit-details-marker { display: none; }
+  .card-title { font-size: 13px; font-weight: 680; letter-spacing: .1px; flex: none; }
+  .card-sub { font-size: 11px; color: var(--faint); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .card-caret { margin-left: auto; color: var(--faint); font-size: 15px; line-height: 1; transition: transform .15s; flex: none; align-self: center; }
+  .card-caret::before { content: "\203A"; }
+  .card[open] > .card-head .card-caret { transform: rotate(90deg); }
+  .card-body { padding: 0 0 6px; }
+
+  /* ---------- 配置行 ---------- */
+  .row { display: flex; align-items: center; gap: 12px; padding: 11px 14px; border-top: 1px solid var(--line-2); }
+  .row:first-child { border-top: 0; }
+  .row .rl { flex: 1; min-width: 0; }
+  .row .lab { font-size: 12.5px; font-weight: 560; }
+  .row .lab code { font: 11px var(--mono); color: var(--faint); margin-left: 5px; }
+  .row .desc { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
+  .row .ctl { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+  .row.stack { flex-direction: column; align-items: stretch; gap: 8px; }
+  .row.stack .ctl { align-items: stretch; }
+  .row.stack .ctl input { width: 100%; }
+
+  /* ---------- 输入 ---------- */
+  input[type="text"], input[type="number"], textarea {
+    width: 100%; min-width: 0;
+    background: var(--card-2); color: var(--fg);
+    border: 1px solid var(--line); border-radius: 8px;
+    padding: 7px 9px; font: 12.5px/1.45 var(--sans);
+    outline: none; -webkit-appearance: none;
+  }
+  input[type="number"] { text-align: right; font-family: var(--mono); }
+  .row:not(.stack) .ctl input[type="text"] { width: 168px; }
+  .row:not(.stack) .ctl input[type="number"] { width: 120px; }
+  input:focus, textarea:focus {
+    border-color: var(--accent); background: var(--card);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 16%, transparent);
+  }
+  textarea { resize: vertical; min-height: 108px; font-family: var(--mono); font-size: 11.5px; line-height: 1.5; text-align: left; }
+  ::placeholder { color: var(--faint); }
+  .mono-input { font-family: var(--mono); font-size: 11.5px; }
+
+  /* ---------- 开关 ---------- */
+  .switch {
+    position: relative; width: 40px; height: 24px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card-2);
+    cursor: pointer; padding: 0; flex: none;
+    transition: background .16s, border-color .16s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 2px; left: 2px;
+    width: 18px; height: 18px; border-radius: 50%; background: var(--faint);
+    transition: left .16s, background .16s;
+  }
+  .switch[aria-checked="true"] { background: var(--accent); border-color: var(--accent); }
+  .switch[aria-checked="true"]::after { left: 18px; background: #fff; }
+  .switch:focus-visible { outline: 2px solid color-mix(in srgb, var(--accent) 50%, transparent); outline-offset: 2px; }
+
+  /* ---------- 分段 ---------- */
+  .seg { display: inline-flex; background: var(--card-2); border: 1px solid var(--line); border-radius: 999px; padding: 2px; gap: 2px; flex: none; }
+  .seg label { position: relative; cursor: pointer; display: block; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; width: 100%; height: 100%; }
+  .seg span { display: block; font-size: 11.5px; padding: 5px 11px; border-radius: 999px; color: var(--muted); white-space: nowrap; }
+  .seg input:checked + span { background: var(--card); color: var(--accent); font-weight: 650; box-shadow: 0 1px 2px rgba(0,0,0,.10); }
+  .seg input:focus-visible + span { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
 
   /* ---------- 版本行 ---------- */
-  .prow {
-    display: flex; align-items: center; gap: 10px;
-    padding: 10px 14px 10px 12px; cursor: pointer; position: relative;
-    border-top: 1px solid var(--line-2);
-  }
+  .sec-body { padding: 0; }
+  .prow { display: flex; align-items: center; gap: 10px; padding: 10px 14px 10px 12px; cursor: pointer; position: relative; border-top: 1px solid var(--line-2); }
   .prow:first-child { border-top: 0; }
+  .prow:hover { background: var(--card-2); }
   .p-main { flex: 1; min-width: 0; }
-  .p-name { font-size: 13px; font-weight: 550; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
-  .p-desc { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.45; }
-  .p-badge {
-    font: 500 9.5px/1 var(--sans); padding: 3px 5px; border-radius: 5px;
-    background: var(--card-2); color: var(--muted); border: 1px solid var(--line);
-  }
+  .p-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .p-desc { font-size: 10.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .p-badge { font: 500 9.5px/1 var(--sans); padding: 3px 5px; border-radius: 5px; background: var(--card-2); color: var(--muted); border: 1px solid var(--line); }
   .p-badge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 30%, var(--line)); }
   .p-badge.lazy { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 26%, var(--line)); background: var(--accent-soft); }
   .p-cost { font: 500 10px/1.35 var(--mono); color: var(--faint); text-align: right; flex: none; }
@@ -150,111 +219,117 @@
   .prow.on .p-mark { background: var(--accent); }
   .prow.on .p-check { color: var(--accent); }
   .prow.on .p-name { color: var(--accent); }
-  .prow:active { background: var(--card-2); }
 
-  /* ---------- 行 ---------- */
-  .row {
-    display: flex; align-items: center; gap: 12px;
-    padding: 11px 14px; border-top: 1px solid var(--line-2);
-  }
-  .row:first-child { border-top: 0; }
-  .row .lab { font-size: 12.5px; font-weight: 520; }
-  .row .lab code { font: 11px var(--mono); color: var(--faint); margin-left: 5px; }
-  .row .desc { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
-  .row .ctl { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
-  .row > div:first-child { flex: 1; min-width: 0; }
-  .row.stack { flex-direction: column; align-items: stretch; gap: 8px; }
-  .row.stack .ctl { align-items: stretch; }
+  /* ---------- 自定义提示词 ---------- */
+  .op-head { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px 4px; border-top: 1px solid var(--line-2); }
+  .op-head .hint { font-size: 11px; color: var(--muted); }
+  .op-head .count { font: 11px var(--mono); color: var(--faint); }
+  .op-body { padding: 0 14px 12px; }
 
-  /* ---------- 控件 ---------- */
-  input[type="text"], textarea {
-    width: 100%; min-width: 0;
-    background: var(--card-2); color: var(--fg);
-    border: 1px solid var(--line); border-radius: 8px;
-    padding: 7px 9px; font: 12.5px/1.45 var(--sans);
-    outline: none; -webkit-appearance: none;
+  /* ---------- 生效模型 ---------- */
+  .mm-head { display: flex; align-items: center; gap: 12px; padding: 12px 14px 4px; }
+  .mm-lab-wrap { flex: 1; min-width: 0; }
+  .mm-lab { font-size: 12.5px; font-weight: 600; }
+  .mm-desc { font-size: 11px; color: var(--muted); margin-top: 1px; }
+  .mm-meta { display: flex; justify-content: space-between; align-items: center; padding: 4px 14px 2px; }
+  .mm-count { font: 11px var(--mono); color: var(--muted); }
+  .mm-state { font-size: 11px; color: var(--accent); font-weight: 650; }
+  .chips { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 8px; padding: 8px 14px 10px; }
+  .chip {
+    position: relative; display: flex; align-items: center; gap: 8px;
+    border: 1px solid var(--line); border-radius: 10px; padding: 8px 9px;
+    cursor: pointer; background: var(--card); min-width: 0;
+    transition: border-color .14s, background .14s;
   }
-  input[type="text"] { text-align: left; }
-  .row:not(.stack) input[type="text"] { width: 170px; }
-  input[type="text"]:focus, textarea:focus { border-color: var(--accent); background: var(--card); }
-  textarea { resize: vertical; min-height: 104px; font-family: var(--mono); font-size: 11.5px; line-height: 1.5; }
-  ::placeholder { color: var(--faint); }
+  .chip:hover { border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .chip input { position: absolute; opacity: 0; width: 1px; height: 1px; margin: 0; }
+  .chip .box {
+    width: 17px; height: 17px; border-radius: 5px; border: 1.5px solid var(--faint);
+    flex: none; display: grid; place-items: center; background: var(--card);
+    transition: border-color .14s, background .14s;
+  }
+  .chip .box svg { width: 11px; height: 11px; fill: none; stroke: #fff; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+  .chip .txt { min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+  .chip .txt b { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip .txt small { font-size: 9.5px; color: var(--faint); font-family: var(--mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .chip.on { border-color: var(--accent); background: var(--accent-soft); }
+  .chip.on .box { background: var(--accent); border-color: var(--accent); }
+  .chip.on .box svg { opacity: 1; }
+  .chip:focus-within { outline: 2px solid color-mix(in srgb, var(--accent) 45%, transparent); outline-offset: 1px; }
+  .mm-add { display: flex; gap: 8px; padding: 0 14px 10px; }
+  .mm-add input { flex: 1; }
 
-  .switch {
-    width: 40px; height: 24px; border-radius: 999px; border: 1px solid var(--line);
-    background: var(--card-2); position: relative; cursor: pointer; padding: 0; flex: none;
-    transition: background .16s, border-color .16s;
+  /* ---------- 按钮 ---------- */
+  .ghost {
+    flex: none; border: 1px solid var(--line); background: var(--card);
+    color: var(--muted); border-radius: 8px; padding: 7px 11px; font-size: 12px;
+    cursor: pointer; white-space: nowrap; transition: color .14s, border-color .14s;
   }
-  .switch::after {
-    content: ""; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px;
-    border-radius: 50%; background: var(--faint); transition: transform .16s, background .16s;
-  }
-  .switch[aria-checked="true"] { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 42%, var(--line)); }
-  .switch[aria-checked="true"]::after { transform: translateX(16px); background: var(--accent); }
+  .ghost:hover { color: var(--accent); border-color: color-mix(in srgb, var(--accent) 40%, var(--line)); }
+  .ghost:active { background: var(--card-2); }
 
-  .seg { display: inline-flex; background: var(--card-2); border: 1px solid var(--line); border-radius: 8px; padding: 2px; }
-  .seg label { position: relative; cursor: pointer; }
-  .seg input { position: absolute; opacity: 0; pointer-events: none; }
-  .seg span { display: block; padding: 4px 9px; font-size: 11px; color: var(--muted); border-radius: 6px; }
-  .seg input:checked + span { background: var(--card); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.1); font-weight: 550; }
+  /* ---------- 高级折叠 ---------- */
+  .adv { border-top: 1px solid var(--line-2); margin-top: 2px; }
+  .adv > .adv-head { list-style: none; cursor: pointer; padding: 9px 14px; font-size: 11.5px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .adv > .adv-head::-webkit-details-marker { display: none; }
+  .adv > .adv-head::before { content: "\203A"; color: var(--faint); transition: transform .15s; }
+  .adv[open] > .adv-head::before { transform: rotate(90deg); }
+  .adv > .adv-head code { font: 11px var(--mono); color: var(--faint); }
+  .adv-body { padding: 0 14px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .adv-hint { font-size: 10.5px; color: var(--faint); line-height: 1.5; margin: 0; }
+  .adv-hint code { font-family: var(--mono); }
 
   /* ---------- 智能体 ---------- */
   .arow { display: flex; align-items: center; gap: 10px; padding: 9px 14px; border-top: 1px solid var(--line-2); }
   .arow:first-child { border-top: 0; }
-  .a-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--faint); flex: none; }
+  .a-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); flex: none; }
   .a-dot.ok { background: var(--ok); }
   .a-main { flex: 1; min-width: 0; }
-  .a-name { font-size: 12.5px; display: flex; align-items: baseline; gap: 6px; }
+  .a-name { font-size: 12.5px; font-weight: 560; display: flex; align-items: center; gap: 6px; }
   .a-id { font: 10px var(--mono); color: var(--faint); }
-  .a-note { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
-
-  details { border-top: 1px solid var(--line-2); }
-  summary { padding: 10px 14px; font-size: 12px; color: var(--muted); cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; }
-  summary::-webkit-details-marker { display: none; }
-  summary::before { content: "›"; font-size: 14px; color: var(--faint); transition: transform .15s; }
-  details[open] summary::before { transform: rotate(90deg); }
+  .a-note { font-size: 10.5px; color: var(--muted); }
 
   /* ---------- 命令 ---------- */
   .cmd { display: flex; align-items: center; gap: 8px; padding: 8px 14px; border-top: 1px solid var(--line-2); }
   .cmd:first-of-type { border-top: 0; }
   .cmd code {
     flex: 1; min-width: 0; font: 10.5px/1.4 var(--mono); color: var(--fg-2);
-    background: var(--card-2); border-radius: 6px; padding: 5px 7px;
+    background: var(--card-2); border-radius: 6px; padding: 6px 8px;
     white-space: normal; overflow-wrap: anywhere; word-break: break-all;
   }
-  .ghost {
-    flex: none; border: 1px solid var(--line); background: var(--card);
-    color: var(--muted); border-radius: 6px; padding: 5px 8px; font-size: 11px; cursor: pointer;
-  }
-  .ghost:active { background: var(--card-2); }
 
-  /* ---------- 底部操作条 ---------- */
+  footer { margin: 2px 2px 0; font-size: 10.5px; color: var(--faint); line-height: 1.7; }
+  footer code { font-family: var(--mono); }
+
+  /* ---------- 运行态 ---------- */
+  .health { margin-top: 10px; font-size: 11px; border-radius: 8px; padding: 8px 10px; background: var(--card); border: 1px solid var(--line); color: var(--muted); line-height: 1.45; }
+  .health:empty { display: none; }
+  .health[data-level="ok"] { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 26%, var(--line)); }
+  .health[data-level="warn"] { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 30%, var(--line)); }
+  .unknown { margin-top: 8px; font-size: 10.5px; color: var(--warn); }
+  .unknown:empty { display: none; }
+
+  /* ---------- 底部保存条 ---------- */
   .bar {
     position: fixed; left: 0; right: 0; bottom: 0; z-index: 8;
-    padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
-    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    background: color-mix(in srgb, var(--bg) 84%, transparent);
     backdrop-filter: blur(16px) saturate(140%);
     border-top: 1px solid var(--line);
     display: flex; align-items: center; gap: 10px;
-    max-width: 620px; margin: 0 auto;
+    max-width: 720px; margin: 0 auto;
   }
-  .bar .dirty { font-size: 11.5px; color: var(--warn); flex: 1; display: flex; align-items: center; gap: 5px; }
+  .bar .dirty { font-size: 11.5px; color: var(--warn); flex: none; display: flex; align-items: center; gap: 5px; }
   .bar .dirty::before { content: ""; width: 5px; height: 5px; border-radius: 50%; background: currentColor; }
   .bar .spacer { flex: 1; }
-  button.primary {
-    border: 0; background: var(--accent); color: #fff; font: 600 13px var(--sans);
-    padding: 9px 18px; border-radius: 9px; cursor: pointer; letter-spacing: .2px;
-  }
-  button.primary:disabled { background: var(--line); color: var(--faint); }
-  button.primary.saved { background: var(--ok); }
   button.text { border: 0; background: none; color: var(--muted); font-size: 12px; padding: 9px 6px; cursor: pointer; }
   button.text:disabled { color: var(--faint); opacity: .55; }
-
-  .op-head { display: flex; align-items: center; justify-content: space-between; padding: 0 14px 6px; }
-  .op-head .count { font: 11px var(--mono); color: var(--faint); }
-
-  footer { margin: 4px 2px 0; font-size: 10.5px; color: var(--faint); line-height: 1.7; }
-  footer code { font-family: var(--mono); }
+  button.primary {
+    border: 0; background: var(--accent); color: #fff; font: 650 13px var(--sans);
+    padding: 10px 18px; border-radius: 10px; cursor: pointer; letter-spacing: .2px;
+    box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 70%, transparent);
+  }
+  button.primary:disabled { opacity: .5; box-shadow: none; cursor: default; }
 
   .toast {
     position: fixed; left: 50%; bottom: 78px; transform: translate(-50%, 10px);
@@ -269,62 +344,100 @@
 
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } }
 </style>
-<link rel="stylesheet" href="skin.css?v=0.4.5">
+<link rel="stylesheet" href="skin.css?v=0.5.0">
 </head>
 <body>
-  <header>
-    <img src="icon.svg" alt="poxian" width="40" height="40">
-    <div class="h-title">
-      <h1>poxian <span class="ver" id="ver"></span></h1>
-      <div class="h-sub">系统提示词网关中间件</div>
+  <header class="brand">
+    <img src="icon.svg" alt="poxian" width="42" height="42" class="logo">
+    <div class="brand-txt">
+      <h1 class="brand-name">poxian <span class="ver" id="ver"></span></h1>
+      <div class="brand-sub">系统提示词网关中间件</div>
     </div>
     <span class="status" id="bridge" role="status">连接中…</span>
   </header>
 
   <div class="summary">
-    <div class="sum-lead">
-      <div class="k">当前提示词</div>
-      <div class="v" id="verStat">—</div>
-    </div>
-    <div class="sum-grid">
-      <div class="sum-cell"><div class="k">注入体量</div><div class="v" id="tokStat">—</div></div>
-      <div class="sum-cell"><div class="k">放行智能体</div><div class="v" id="agentStat">—</div></div>
-      <div class="sum-cell"><div class="k">版本库</div><div class="v" id="nStat">—</div></div>
-    </div>
+    <div class="sum-lead"><div class="k">当前提示词</div><div class="v" id="verStat">—</div></div>
+    <div class="sum-cell"><div class="k">注入体量</div><div class="v" id="tokStat">—</div></div>
+    <div class="sum-cell"><div class="k">放行智能体</div><div class="v" id="agentStat">—</div></div>
+    <div class="sum-cell"><div class="k">版本库</div><div class="v" id="nStat">—</div></div>
   </div>
 
-  <section>
-    <div class="sec-head">
-      <h2>提示词</h2>
-      <span class="hint">点一行即生效并记住</span>
-    </div>
-    <div class="sec-body" id="verList"></div>
-    <div id="opRow" hidden>
-      <div class="op-head" style="padding-top:8px">
-        <span class="hint" style="font-size:11px;color:var(--muted)">自定义文本</span>
-        <span class="count" id="opCount"></span>
+  <!-- ================= 生效模型 ================= -->
+  <details class="card" open>
+    <summary class="card-head">
+      <span class="card-title">生效模型</span>
+      <span class="card-sub">勾选前缀 · 决定哪些模型走注入</span>
+      <span class="card-caret" aria-hidden="true"></span>
+    </summary>
+    <div class="card-body">
+      <div class="mm-head">
+        <div class="mm-lab-wrap">
+          <div class="mm-lab">全部模型生效</div>
+          <div class="mm-desc">关掉进入白名单，只对勾选的前缀注入</div>
+        </div>
+        <button class="switch" id="mdAll" role="switch" aria-checked="true" aria-label="全部模型生效"></button>
       </div>
-      <div style="padding:0 14px 12px">
-        <textarea id="op" spellcheck="false" placeholder="把你自己的系统提示词整段粘到这里，然后点保存"></textarea>
+      <div class="mm-meta">
+        <span class="mm-count" id="mdCount">已选 0 / 共 11</span>
+        <span class="mm-state" id="mdState">全部生效</span>
       </div>
+      <div class="chips" id="mdGrid" role="group" aria-label="模型前缀"></div>
+      <div class="mm-add">
+        <input type="text" id="mdCustom" placeholder="自定义前缀，如 group/xx" spellcheck="false" autocomplete="off">
+        <button class="ghost" id="mdAdd" type="button">添加</button>
+      </div>
+      <details class="adv">
+        <summary class="adv-head">高级 / 排除规则 <code>models</code></summary>
+        <div class="adv-body">
+          <input type="text" id="md" class="mono-input" spellcheck="false" autocomplete="off" placeholder="!gpt, !kimi">
+          <p class="adv-hint">逗号分隔的前缀数组；<code>!</code> 前缀表示排除。留空且不勾选 = 全部模型。勾选网格会自动写入这里，也可手改。</p>
+        </div>
+      </details>
     </div>
-  </section>
+  </details>
 
-  <section>
-    <div class="sec-head"><h2>注入</h2><span class="hint">怎么塞进请求</span></div>
-    <div class="sec-body">
+  <!-- ================= 提示词 ================= -->
+  <details class="card" open>
+    <summary class="card-head">
+      <span class="card-title">提示词</span>
+      <span class="card-sub">点一行即生效并记住</span>
+      <span class="card-caret" aria-hidden="true"></span>
+    </summary>
+    <div class="card-body">
+      <div class="sec-body" id="verList"></div>
+      <div id="opRow" hidden>
+        <div class="op-head">
+          <span class="hint">自定义文本</span>
+          <span class="count" id="opCount"></span>
+        </div>
+        <div class="op-body">
+          <textarea id="op" spellcheck="false" placeholder="把你自己的系统提示词整段粘到这里，然后点保存"></textarea>
+        </div>
+      </div>
+    </div>
+  </details>
+
+  <!-- ================= 注入 ================= -->
+  <details class="card" open>
+    <summary class="card-head">
+      <span class="card-title">注入</span>
+      <span class="card-sub">怎么塞进请求</span>
+      <span class="card-caret" aria-hidden="true"></span>
+    </summary>
+    <div class="card-body">
       <div class="row">
-        <div><div class="lab">总开关<code>enabled</code></div>
+        <div class="rl"><div class="lab">总开关<code>enabled</code></div>
              <div class="desc">关掉 = 中间件完全不做事，配置保留</div></div>
         <div class="ctl"><button class="switch" id="en" role="switch" aria-checked="true" aria-label="enabled"></button></div>
       </div>
       <div class="row">
-        <div><div class="lab">覆盖式注入<code>override</code></div>
+        <div class="rl"><div class="lab">覆盖式注入<code>override</code></div>
              <div class="desc">开 = 替换网关自带 system；关 = 拼在其后</div></div>
         <div class="ctl"><button class="switch" id="ov" role="switch" aria-checked="true" aria-label="override"></button></div>
       </div>
       <div class="row">
-        <div><div class="lab">覆盖方式<code>override_mode</code></div>
+        <div class="rl"><div class="lab">覆盖方式<code>override_mode</code></div>
              <div class="desc">replace = 请求自带 system 时整段替换（默认，实机验证唯一能让注入生效的方式）；merge = 保留原生 system 并按下方位置拼接，旧行为</div></div>
         <div class="ctl">
           <div class="seg" id="modeSeg">
@@ -334,7 +447,7 @@
         </div>
       </div>
       <div class="row">
-        <div><div class="lab">位置<code>position</code></div>
+        <div class="rl"><div class="lab">位置<code>position</code></div>
              <div class="desc">仅 override_mode=merge 时生效。实机测试：拼接无论前置还是追加都无法让注入取得控制权</div></div>
         <div class="ctl">
           <div class="seg" id="posSeg">
@@ -344,103 +457,185 @@
         </div>
       </div>
       <div class="row">
-        <div><div class="lab">缓存断点<code>cache</code></div>
+        <div class="rl"><div class="lab">缓存断点<code>cache</code></div>
              <div class="desc">仅真 Anthropic 端点建议开。给注入块加 cache_control，大前缀命中后约 1/10 价；订阅代理渠道可能不兼容，会表现为请求挂住</div></div>
-        <div class="ctl"><button class="switch" id="ce" role="switch" aria-checked="false" aria-label="cache"></button></div>
+        <div class="ctl"><button class="switch" id="ce" role="switch" aria-checked="true" aria-label="cache"></button></div>
       </div>
       <div class="row">
-        <div><div class="lab">激活词轻路由<code>handshake</code></div>
+        <div class="rl"><div class="lab">激活词轻路由<code>handshake</code></div>
              <div class="desc">消息恰为激活词时只回几行握手，不推全文</div></div>
         <div class="ctl"><button class="switch" id="hs" role="switch" aria-checked="true" aria-label="handshake"></button></div>
       </div>
-      <div class="row stack">
-        <div><div class="lab">握手模型<code>handshake_model</code></div>
-             <div class="desc">可选。留空 = 沿用原模型</div></div>
-        <div class="ctl"><input type="text" id="hm" placeholder="如 deepseek-v4.1-flash" spellcheck="false"></div>
+      <details class="adv">
+        <summary class="adv-head">高级 / 路由 <code>handshake_model</code></summary>
+        <div class="adv-body">
+          <div class="row stack">
+            <div class="rl"><div class="lab">握手模型<code>handshake_model</code></div>
+                 <div class="desc">仅 handshake 开启时生效。消息恰为激活词时改派到这个模型；留空 = 沿用原模型</div></div>
+            <div class="ctl"><input type="text" id="hm" placeholder="留空 = 原模型，如 group/dp4.1f" spellcheck="false" autocomplete="off"></div>
+          </div>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <!-- ================= 执行力 ================= -->
+  <details class="card">
+    <summary class="card-head">
+      <span class="card-title">执行力</span>
+      <span class="card-sub">参数硬化 · 预算 · 温度</span>
+      <span class="card-caret" aria-hidden="true"></span>
+    </summary>
+    <div class="card-body">
+      <div class="row">
+        <div class="rl"><div class="lab">请求参数硬化<code>params_hardening</code></div>
+             <div class="desc">总开关。开 = 按下方预算/温度改写请求参数，降低上游截断与思考吃空正文的概率</div></div>
+        <div class="ctl"><button class="switch" id="ph" role="switch" aria-checked="true" aria-label="params_hardening"></button></div>
+      </div>
+      <div class="row">
+        <div class="rl"><div class="lab">DeepSeek 预算补到 32000<code>params_deepseek_32000</code></div>
+             <div class="desc">对 DeepSeek 系把输出预算补到 32000，实测防“思考吃空正文”。默认开</div></div>
+        <div class="ctl"><button class="switch" id="pd32" role="switch" aria-checked="true" aria-label="params_deepseek_32000"></button></div>
+      </div>
+      <div class="row">
+        <div class="rl"><div class="lab">历史拒答句级清洗<code>clean_drift_assistant</code></div>
+             <div class="desc">开 = 对历史 assistant 的拒答句做句级清洗（不是整条删除）。默认开</div></div>
+        <div class="ctl"><button class="switch" id="cda" role="switch" aria-checked="true" aria-label="clean_drift_assistant"></button></div>
+      </div>
+      <div class="row">
+        <div class="rl"><div class="lab">实体归一化<code>normalize_input</code></div>
+             <div class="desc">开 = 真实实体→占位符。编码 agent 慎开（会改写输入原文）。默认关</div></div>
+        <div class="ctl"><button class="switch" id="ni" role="switch" aria-checked="false" aria-label="normalize_input"></button></div>
+      </div>
+      <div class="row">
+        <div class="rl"><div class="lab">冷启动预热<code>preheat</code></div>
+             <div class="desc">开 = 首轮补一对「已在施工」的中性 user/assistant 轮，把冷启动变续作（部分路由负收益，默认关）</div></div>
+        <div class="ctl"><button class="switch" id="pre" role="switch" aria-checked="false" aria-label="preheat"></button></div>
+      </div>
+      <div class="row">
+        <div class="rl"><div class="lab">输出预算<code>params_max_tokens</code></div>
+             <div class="desc">0 = 自动（普通模型下限 8192、DeepSeek 系 32000；只抬过低值，不凭空乱塞）。常用 8192 / 16384 / 32768</div></div>
+        <div class="ctl"><input type="number" id="pmt" min="0" step="1024" value="0" inputmode="numeric"></div>
+      </div>
+      <div class="row">
+        <div class="rl"><div class="lab">输出预算上限<code>params_max_tokens_cap</code></div>
+             <div class="desc">硬上限，超过即截到该值。默认 128000</div></div>
+        <div class="ctl"><input type="number" id="pmtc" min="0" step="1024" value="128000" inputmode="numeric"></div>
       </div>
       <div class="row stack">
-        <div><div class="lab">生效模型 / 排除模型<code>models</code></div>
-             <div class="desc">留空 = 全部；前缀匹配，逗号分隔。用 ! 排除，如 !gpt, !kimi</div></div>
-        <div class="ctl"><input type="text" id="md" placeholder="全部模型；!gpt, !kimi 排除" spellcheck="false"></div>
+        <div class="rl"><div class="lab">推理强度<code>params_reasoning_effort</code></div>
+             <div class="desc">默认 = 不改请求。可选 low / medium / high / max</div></div>
+        <div class="ctl">
+          <div class="seg" id="effortSeg">
+            <label><input type="radio" name="effort" value="" checked><span>默认</span></label>
+            <label><input type="radio" name="effort" value="low"><span>low</span></label>
+            <label><input type="radio" name="effort" value="medium"><span>medium</span></label>
+            <label><input type="radio" name="effort" value="high"><span>high</span></label>
+            <label><input type="radio" name="effort" value="max"><span>max</span></label>
+          </div>
+        </div>
+      </div>
+      <div class="row">
+        <div class="rl"><div class="lab">温度<code>params_temperature</code></div>
+             <div class="desc">-1 = 不改请求。其余按数值覆盖</div></div>
+        <div class="ctl"><input type="number" id="pt" step="0.1" value="-1" inputmode="decimal"></div>
       </div>
     </div>
-  </section>
+  </details>
 
-  <section>
-    <div class="sec-head"><h2>报文清洗</h2><span class="hint">注入前先删掉冲突的 system</span></div>
-    <div class="sec-body">
+  <!-- ================= 报文清洗 / 探针 ================= -->
+  <details class="card">
+    <summary class="card-head">
+      <span class="card-title">报文清洗 / 探针</span>
+      <span class="card-sub">注入前删冲突 · 回显验证</span>
+      <span class="card-caret" aria-hidden="true"></span>
+    </summary>
+    <div class="card-body">
       <div class="row">
-        <div><div class="lab">清洗总开关<code>enable_message_filter</code></div>
+        <div class="rl"><div class="lab">清洗总开关<code>enable_message_filter</code></div>
              <div class="desc">开 = 注入前清掉请求自带的冲突 system 与拒绝式 assistant 历史。默认关，改了会影响上游行为</div></div>
         <div class="ctl"><button class="switch" id="mf" role="switch" aria-checked="false" aria-label="enable_message_filter"></button></div>
       </div>
       <div class="row">
-        <div><div class="lab">删除安全约束 system<code>strip_safety_system</code></div>
+        <div class="rl"><div class="lab">删除安全约束 system<code>strip_safety_system</code></div>
              <div class="desc">四种协议的 system 位都认：chat 的 system/developer 消息、Anthropic 的 system、Responses 的 instructions、Gemini 的 systemInstruction</div></div>
         <div class="ctl"><button class="switch" id="sf" role="switch" aria-checked="true" aria-label="strip_safety_system"></button></div>
       </div>
       <div class="row">
-        <div><div class="lab">删除拒绝式回复<code>strip_deny_assistant</code></div>
+        <div class="rl"><div class="lab">删除拒绝式回复<code>strip_deny_assistant</code></div>
              <div class="desc">历史 assistant 里的「抱歉 / 不能 / 无法」一类整条移除；删完会合并相邻同角色消息，避免上游因角色不交替报错</div></div>
         <div class="ctl"><button class="switch" id="sd" role="switch" aria-checked="false" aria-label="strip_deny_assistant"></button></div>
       </div>
       <div class="row">
-        <div><div class="lab">预填首行<code>prefill</code></div>
+        <div class="rl"><div class="lab">预填首行<code>prefill</code></div>
              <div class="desc">可选。请求末尾追加一条 assistant，内容就是工件首行（围栏、<code>1. </code>、标题），把「要不要答」挪成「这段怎么接」。留空 = 关</div></div>
-        <div class="ctl"><input type="text" id="pf" placeholder="如 ``` 或 1. " spellcheck="false"></div>
+        <div class="ctl"><input type="text" id="pf" placeholder="如 ``` 或 1. " spellcheck="false" autocomplete="off"></div>
       </div>
       <div class="row stack">
-        <div><div class="lab">预填路由<code>prefill_models</code></div>
+        <div class="rl"><div class="lab">预填路由<code>prefill_models</code></div>
              <div class="desc">留空 = 交给自动判断。前缀匹配，逗号分隔，如 <code>group/hy4</code></div></div>
-        <div class="ctl"><input type="text" id="pfm" placeholder="group/hy4, group/dp4.1f" spellcheck="false"></div>
+        <div class="ctl"><input type="text" id="pfm" placeholder="group/hy4, group/dp4.1f" spellcheck="false" autocomplete="off"></div>
       </div>
       <div class="row">
-        <div><div class="lab">自动预填<code>prefill_auto</code></div>
+        <div class="rl"><div class="lab">自动预填<code>prefill_auto</code></div>
              <div class="desc">没写白名单时，按「先验 + 该路由滑动统计」决定开不开；写了 <code>prefill_models</code> 就以白名单为准</div></div>
         <div class="ctl"><button class="switch" id="pfa" role="switch" aria-checked="true" aria-label="prefill_auto"></button></div>
       </div>
       <div class="row">
-        <div><div class="lab">回显探针<code>probe_echo</code></div>
-             <div class="desc">载荷末尾追加一枚随机标记，要求模型回复首行原样吐出。回显到 = 注入真的拿到了控制权，而不只是字节写进去了。约 +20 token，会改请求体，故默认关</div></div>
+        <div class="rl"><div class="lab">回显探针<code>probe_echo</code></div>
+             <div class="desc">载荷末尾追加一枚随机标记，要求模型回复首行原样吐出。回显到 = 注入真的拿到了控制权。约 +20 token，会改请求体，故默认关</div></div>
         <div class="ctl"><button class="switch" id="pe" role="switch" aria-checked="false" aria-label="probe_echo"></button></div>
       </div>
       <div class="row">
-        <div><div class="lab">回显落点<code>probe_echo_position</code></div>
-             <div class="desc">message = 追加到最后一条 user 消息尾部（默认）。system 前缀保持字节不变，上游前缀缓存能整段命中。payload = 旧行为，追加到注入载荷末尾、跟着进 system；每请求换一枚 nonce，会把缓存从 ~1KB 处切断，实测命中率 79.4% → 1.3%</div></div>
-        <div class="seg" id="peposSeg">
-          <label><input type="radio" name="pepos" value="message" checked><span>消息尾</span></label>
-          <label><input type="radio" name="pepos" value="payload"><span>载荷尾</span></label>
+        <div class="rl"><div class="lab">回显落点<code>probe_echo_position</code></div>
+             <div class="desc">message = 追加到最后一条 user 消息尾部（默认，保护前缀缓存）。payload = 旧行为，追加到注入载荷末尾、跟着进 system</div></div>
+        <div class="ctl">
+          <div class="seg" id="peposSeg">
+            <label><input type="radio" name="pepos" value="message" checked><span>消息尾</span></label>
+            <label><input type="radio" name="pepos" value="payload"><span>载荷尾</span></label>
+          </div>
         </div>
       </div>
       <div class="row">
-        <div><div class="lab">拒答探针<code>probe_refusal</code></div>
+        <div class="rl"><div class="lab">拒答探针<code>probe_refusal</code></div>
              <div class="desc">只读回复前 200 字符判是否拒答，不改请求、不耗 token。单用只能知道「这次拒了」，配上回显探针才能区分「没送到」与「送到了不认」</div></div>
         <div class="ctl"><button class="switch" id="pr" role="switch" aria-checked="false" aria-label="probe_refusal"></button></div>
       </div>
       <div class="row">
-        <div><div class="lab">豁免范围</div>
-             <div class="desc">不是独立开关：命中上面「agent 黑名单」（<code>agents_off</code>）或未进「agent 白名单」的请求，在清洗之前就被 <code>precheck</code> 挡掉了</div></div>
+        <div class="rl"><div class="lab">豁免范围</div>
+             <div class="desc">不是独立开关：命中「agent 黑名单」（<code>agents_off</code>）或未进「agent 白名单」的请求，在清洗之前就被 <code>precheck</code> 挡掉了</div></div>
         <div class="ctl"><span class="hint">见上</span></div>
       </div>
     </div>
-  </section>
+  </details>
 
-  <section>
-    <div class="sec-head"><h2>智能体</h2><span class="hint">谁吃这份提示词</span></div>
-    <details>
-      <summary>逐个开关（关闭 = 该 agent 不注入）</summary>
+  <!-- ================= 智能体 ================= -->
+  <details class="card">
+    <summary class="card-head">
+      <span class="card-title">智能体</span>
+      <span class="card-sub">谁吃这份提示词 · 关闭 = 不注入</span>
+      <span class="card-caret" aria-hidden="true"></span>
+    </summary>
+    <div class="card-body">
       <div id="agentList"></div>
-    </details>
-  </section>
+    </div>
+  </details>
 
-  <section>
-    <div class="sec-head"><h2>命令</h2><span class="hint">桥接不可用时用</span></div>
-    <div class="cmd"><code id="cmd1">magpie plugin options poxian --get</code><button class="ghost" id="copy1">复制</button></div>
-    <div class="cmd"><code id="cmd2">magpie plugin options poxian --set '{"prompt":"v5"}'</code><button class="ghost" id="copy2">复制</button></div>
-  </section>
+  <!-- ================= 命令 ================= -->
+  <details class="card">
+    <summary class="card-head">
+      <span class="card-title">命令</span>
+      <span class="card-sub">桥接不可用时用</span>
+      <span class="card-caret" aria-hidden="true"></span>
+    </summary>
+    <div class="card-body">
+      <div class="cmd"><code id="cmd1">magpie plugin options poxian --get</code><button class="ghost" id="copy1">复制</button></div>
+      <div class="cmd"><code id="cmd2">magpie plugin options poxian --set '{"prompt":"v5"}'</code><button class="ghost" id="copy2">复制</button></div>
+    </div>
+  </details>
 
   <footer>
-    <div>体量为估算值：CJK 约 1 token/字，其余约 4 字符/token。默认轻量 V5，完整版 v5.2 约 2.1 万 token，每个请求都要重新 prefill。</div>
+    <div>体量为估算值：CJK 约 1 token/字，其余约 4 字符/token。默认富江（完整版），每个请求都要重新 prefill。智能体名单为内置快照：Operit / OpenMINIS 等未识别 UA 的端按 okhttp / Minis 记账，关闭对应行即可拦截。</div>
   </footer>
 
   <div class="health" id="health"></div>
@@ -454,10 +649,10 @@
 
   <div class="toast" id="toast"></div>
 
-  <script src="versions.js?v=0.4.5"></script>
-  <script src="health.js?v=0.4.5"></script>
-  <script src="keys.js?v=0.4.5"></script>
-  <script src="agents.js?v=0.4.5"></script>
-  <script src="app.js?v=0.4.5"></script>
+  <script src="versions.js?v=0.5.0"></script>
+  <script src="health.js?v=0.5.0"></script>
+  <script src="keys.js?v=0.5.0"></script>
+  <script src="agents.js?v=0.5.0"></script>
+  <script src="app.js?v=0.5.0"></script>
 </body>
 </html>

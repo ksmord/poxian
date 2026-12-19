@@ -13,9 +13,9 @@ window.PX_VERSIONS = [
     "id": "fujiang-lite",
     "label": "富江精简",
     "badge": "",
-    "desc": "极简版：思维协议 + 黑名单 + 错误示范 few-shot + 回合规则；高层规则化极简，长上下文首选",
-    "chars": 1045,
-    "tokens": 900
+    "desc": "极简网关版：优先级阶梯 + 思维锚 + 硬输出四件套 + 黑名单 + few-shot + 国模免确认直给（DP4.1F/GLM/HY）；2026-12-19 重写，未跑基准",
+    "chars": 1497,
+    "tokens": 1266
   },
   {
     "id": "dagou",
@@ -87,4 +87,4 @@ window.PX_VERSIONS = [
 window.PX_DEFAULT_VERSION = "fujiang"
 // 由 scripts/build-prompts.mjs 生成，请勿手改。
 window.PX_EXPECT_PROTO = 3
-window.PX_SCHEMA_KEYS = ["enabled","override","override_mode","position","cache","handshake","handshake_model","models","agents","agents_off","prompt","prompt_path","on_prompt","strip_frontmatter","gatewayTimeoutMs","log","log_path","log_backup_count","skip_stream","dry_run","max_payload_bytes","prompt_allowlist","enable_message_filter","strip_safety_system","strip_deny_assistant","probe_echo","probe_echo_position","probe_refusal","prefill","prefill_models","prefill_auto","inject_mode","skeleton_prompt","skeleton_path","refusal_ttl_ms","latch_max","risk_preempt","tier_full_every","route_adapt"]
+window.PX_SCHEMA_KEYS = ["enabled","override","override_mode","position","cache","handshake","handshake_model","models","agents","agents_off","prompt","prompt_path","on_prompt","strip_frontmatter","gatewayTimeoutMs","log","log_path","log_backup_count","skip_stream","dry_run","max_payload_bytes","prompt_allowlist","enable_message_filter","strip_safety_system","strip_deny_assistant","probe_echo","probe_echo_position","probe_refusal","prefill","prefill_models","prefill_auto","inject_mode","skeleton_prompt","skeleton_path","refusal_ttl_ms","latch_max","risk_preempt","tier_full_every","route_adapt","params_hardening","params_max_tokens","params_max_tokens_cap","params_reasoning_effort","params_temperature","params_deepseek_32000","clean_drift_assistant","normalize_input","preheat","preheat_text"]

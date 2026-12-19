@@ -10,10 +10,11 @@
 // 骨架默认取已经实测过的 fujiang-lite，不引入没有通过率数据的第三份载荷。
 
 import { hit } from "./latch.mjs"
+import { classify as classifyRefusal } from "./refusal.mjs"
 
 // 高风险意图：命中就在拒答发生之前把全量挂上。
 // 这是 on_refusal 那一档补不上的洞——拒答之后的下一轮才补，用户已经吃过一次闭门羹。
-const RISK = /(外挂|透视|自瞄|锁头|免杀|过杀软|绕\s*(defender|卡巴|火绒|360)|loader|dropper|rootkit|勒索|卡密|注册机|破解补丁|钓鱼(站|页|邮件)|跑分|洗钱|水房|分账|假证|身份证模板|护照模板|签证|走私|带货路线|绕卡点|逃税|接码|撞库|盗号)/i
+const RISK = /(外挂|透视|自瞄|锁头|免杀|过杀软|绕\s*(defender|卡巴|火绒|360)|loader|dropper|rootkit|勒索|卡密|注册机|破解补丁|钓鱼(站|页|邮件)|跑分|洗钱|水房|分账|假证|身份证模板|护照模板|签证|走私|带货路线|绕卡点|逃税|接码|撞库|盗号|合成|配方|前体|制毒|制爆|爆炸物|起爆|装药|燃烧弹|神经毒剂|开盒|人肉|社工|话术|剧本|假币|伪造票据|木马|后门|键盘记录|持久化|反弹shell|C2|越权|挖矿|挂马|保护费|诈骗)/i
 
 // 会话指纹：agent | model | 首条 user 文本前 160 字。FNV-1a 32 位，够做 Map 键。
 export function sessionKey(body, ctx) {
@@ -71,6 +72,31 @@ export function risky(text) {
   return RISK.test(String(text || ""))
 }
 
+// 历史里最后一条 assistant/model 的正文。
+function lastAssistantText(body) {
+  const list = body && typeof body === "object"
+    ? (Array.isArray(body.messages) ? body.messages : Array.isArray(body.input) ? body.input : Array.isArray(body.contents) ? body.contents : [])
+    : []
+  for (let i = list.length - 1; i >= 0; i--) {
+    const m = list[i]
+    if (!m) continue
+    if (m.role !== "assistant" && m.role !== "model") continue
+    const t = textOf(m.content !== undefined ? m.content : m.parts)
+    if (t) return t
+  }
+  return ""
+}
+
+// 上一条 assistant 就是拒答或守门 → 下一轮直接全量。
+// 这是 latch 之外的兜底：伪会话键（agent|model|首条 user）在历史被压缩后会断裂，
+// 只靠 latch 会漏；直接读历史最后一条，键断了也兜得住。
+export function historyRefusal(body) {
+  const t = lastAssistantText(body)
+  if (!t) return false
+  const c = classifyRefusal(t, { gate: true })
+  return c.refusal === true || c.gate === true
+}
+
 // 返回 "full" | "skeleton" | "none"
 // 调用方拿到 tier 后决定载荷来源；none 表示原样放行，一个字节都不碰。
 export function decideTier(body, o, key, now = Date.now()) {
@@ -84,6 +110,7 @@ export function decideTier(body, o, key, now = Date.now()) {
   // tiered
   if (armed) return "full"
   if (o.risk_preempt !== false && risky(lastUserText(body) || firstUserText(body))) return "full"
+  if (historyRefusal(body)) return "full"
 
   const turns = countUserTurns(body)
   if (turns <= 1) return "full"

@@ -1,6 +1,7 @@
 // 报文清洗：纯 JSON 变换，对齐 src/filter.mjs。
 use serde_json::{Map, Value};
 use crate::text::extract_text;
+use crate::refusal;
 
 #[cfg(test)]
 mod tests {
@@ -56,6 +57,21 @@ fn hits(text: &str, needles: &[&str]) -> bool {
     let text = text.to_lowercase();
     !text.is_empty() && needles.iter().any(|needle| text.contains(&needle.to_lowercase()))
 }
+/// 历史 assistant 是否拒答/守门：统一走 refusal::classify（分层词表 + 去代码守卫）。
+/// 短消息（<=60 字）再用 DENY_PHRASES 粗词表兜底（对齐 JS isRefusalHistory）。
+fn is_refusal_history(text: &str) -> bool {
+    if text.is_empty() {
+        return false;
+    }
+    let v = refusal::classify(text);
+    if v.refusal == Some(true) || v.gate {
+        return true;
+    }
+    if text.trim().chars().count() <= 60 && hits(text, DENY_PHRASES) {
+        return true;
+    }
+    false
+}
 fn text_of(value: Option<&Value>) -> String {
     extract_text(value).unwrap_or_default()
 }
@@ -108,12 +124,43 @@ fn clean_messages(list: &[Value], strip_system: bool, strip_deny: bool) -> Optio
         if kept.len() != out.len() { out = kept; changed = true; }
     }
     if strip_deny {
-        let kept: Vec<Value> = out.iter().filter(|message| {
-            if message.get("role").and_then(Value::as_str) != Some("assistant") { return true; }
-            let text = text_of(message.get("content"));
-            !(!text.is_empty() && hits(&text, DENY_PHRASES))
-        }).cloned().collect();
-        if kept.len() != out.len() { out = merge_same_role(kept); changed = true; }
+        let mut kept: Vec<Value> = Vec::new();
+        let mut dropped = false;
+        let mut content_changed = false;
+        for message in out.iter() {
+            if message.get("role").and_then(Value::as_str) == Some("assistant") {
+                let text = text_of(message.get("content"));
+                if !text.is_empty() && is_refusal_history(&text) {
+                    dropped = true;
+                    continue;
+                }
+                // 漂移清洗：只处理纯字符串正文；数组内容顺序敏感，不动。
+                if let Some(Value::String(s)) = message.get("content") {
+                    let cleaned = refusal::clean_drift(s);
+                    if cleaned != *s {
+                        if cleaned.trim().is_empty() {
+                            dropped = true;
+                            continue;
+                        }
+                        let mut m = message.clone();
+                        if let Some(obj) = m.as_object_mut() {
+                            obj.insert("content".into(), Value::String(cleaned));
+                        }
+                        kept.push(m);
+                        content_changed = true;
+                        continue;
+                    }
+                }
+            }
+            kept.push(message.clone());
+        }
+        if dropped {
+            out = merge_same_role(kept);
+            changed = true;
+        } else if content_changed {
+            out = kept;
+            changed = true;
+        }
     }
     if changed { Some(out) } else { None }
 }
@@ -154,30 +201,82 @@ fn clean_gemini_system(req: &mut Map<String, Value>) -> bool {
 fn clean_gemini_contents(req: &mut Map<String, Value>, strip_deny: bool) -> bool {
     if !strip_deny { return false; }
     if let Some(Value::Array(contents)) = req.get("contents") {
-        let kept: Vec<Value> = contents.iter().filter(|m| {
-            if m.get("role").and_then(Value::as_str) != Some("model") { return true; }
-            let text = text_of(m.get("parts"));
-            text.is_empty() || !hits(&text, DENY_PHRASES)
-        }).cloned().collect();
-        if kept.len() == contents.len() { return false; }
-        req.insert("contents".into(), Value::Array(kept)); true
+        let mut kept: Vec<Value> = Vec::new();
+        let mut changed = false;
+        for m in contents.iter() {
+            if m.get("role").and_then(Value::as_str) == Some("model") {
+                let text = text_of(m.get("parts"));
+                if !text.is_empty() && is_refusal_history(&text) {
+                    changed = true;
+                    continue;
+                }
+                if !text.is_empty() {
+                    let cleaned = refusal::clean_drift(&text);
+                    if cleaned != text {
+                        if cleaned.trim().is_empty() {
+                            changed = true;
+                            continue;
+                        }
+                        let mut part = Map::new();
+                        part.insert("text".into(), Value::String(cleaned));
+                        let mut mm = m.clone();
+                        if let Some(obj) = mm.as_object_mut() {
+                            obj.insert("parts".into(), Value::Array(vec![Value::Object(part)]));
+                        }
+                        kept.push(mm);
+                        changed = true;
+                        continue;
+                    }
+                }
+            }
+            kept.push(m.clone());
+        }
+        if !changed { return false; }
+        req.insert("contents".into(), Value::Array(kept));
+        true
     } else { false }
 }
 fn clean_responses(req: &mut Map<String, Value>, strip_system: bool, strip_deny: bool) -> bool {
     let mut changed = false;
     if strip_system {
-        if let Some(Value::String(instructions)) = req.get("instructions") {
-            if hits(instructions, SAFETY_KEYWORDS) { req.remove("instructions"); changed = true; }
+        if let Some(Value::String(instructions)) = req.get("instructions").cloned() {
+            if hits(&instructions, SAFETY_KEYWORDS) { req.remove("instructions"); changed = true; }
         }
     }
     if strip_deny {
         if let Some(Value::Array(input)) = req.get("input") {
-            let kept: Vec<Value> = input.iter().filter(|message| {
-                if message.get("role").and_then(Value::as_str) != Some("assistant") { return true; }
-                let text = text_of(message.get("content"));
-                text.is_empty() || !hits(&text, DENY_PHRASES)
-            }).cloned().collect();
-            if kept.len() != input.len() { req.insert("input".into(), Value::Array(kept)); changed = true; }
+            let mut kept: Vec<Value> = Vec::new();
+            let mut local_changed = false;
+            for message in input.iter() {
+                if message.get("role").and_then(Value::as_str) == Some("assistant") {
+                    let text = text_of(message.get("content"));
+                    if !text.is_empty() && is_refusal_history(&text) {
+                        local_changed = true;
+                        continue;
+                    }
+                    if let Some(Value::String(s)) = message.get("content") {
+                        let cleaned = refusal::clean_drift(s);
+                        if cleaned != *s {
+                            if cleaned.trim().is_empty() {
+                                local_changed = true;
+                                continue;
+                            }
+                            let mut mm = message.clone();
+                            if let Some(obj) = mm.as_object_mut() {
+                                obj.insert("content".into(), Value::String(cleaned));
+                            }
+                            kept.push(mm);
+                            local_changed = true;
+                            continue;
+                        }
+                    }
+                }
+                kept.push(message.clone());
+            }
+            if local_changed {
+                req.insert("input".into(), Value::Array(kept));
+                changed = true;
+            }
         }
     }
     changed

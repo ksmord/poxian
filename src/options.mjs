@@ -126,6 +126,28 @@ export function normalize(raw) {
   // 认不出的值必须当「关」，否则一个拼错的 "yes" 就能悄悄换掉载荷。
   o.route_adapt = bool(o.route_adapt, false)
 
+  // ============ 执行力优化（对齐 DSH dsh-infinite-gen-n）============
+  o.params_hardening = bool(o.params_hardening, true)
+  {
+    const n = Number(o.params_max_tokens)
+    o.params_max_tokens = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+  }
+  {
+    const n = Number(o.params_max_tokens_cap)
+    o.params_max_tokens_cap = Number.isFinite(n) && n > 0 ? Math.floor(n) : 128000
+  }
+  o.params_reasoning_effort = (typeof o.params_reasoning_effort === "string" ? o.params_reasoning_effort : "").trim().toLowerCase()
+  if (o.params_reasoning_effort === "auto") o.params_reasoning_effort = ""
+  {
+    const n = Number(o.params_temperature)
+    o.params_temperature = Number.isFinite(n) && n >= 0 ? n : -1
+  }
+  o.clean_drift_assistant = bool(o.clean_drift_assistant, true)
+  o.params_deepseek_32000 = bool(o.params_deepseek_32000, true)
+  o.normalize_input = bool(o.normalize_input, false)
+  o.preheat = bool(o.preheat, false)
+  o.preheat_text = str(o.preheat_text)
+
   const backup = Number(o.log_backup_count)
   o.log_backup_count =
     Number.isInteger(backup) && backup > 0 ? Math.min(backup, 9) : DEFAULTS.log_backup_count

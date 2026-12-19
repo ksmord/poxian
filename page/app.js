@@ -8,7 +8,7 @@
 // 表单字段由 SCHEMA 声明：加一个选项只改 SCHEMA 一行 + index.html 一行，
 // 读表单 / 写表单 / 脏检测三处自动跟随，不再各自维护字段清单。
 
-const VERSION = "0.4.5"
+const VERSION = "0.5.0"
 
 const AGENTS = window.HG_AGENTS || []
 const VERSIONS = window.PX_VERSIONS || []
@@ -56,7 +56,152 @@ const SCHEMA = [
   { key: "prefill_auto", kind: "bool", el: "pfa", def: true },
   { key: "probe_echo_position", kind: "seg", el: "peposSeg", name: "pepos", def: "message", opts: ["message", "payload"] },
   { key: "probe_refusal", kind: "bool", el: "pr", def: false },
+  /* ---- 执行力：已实现但旧页面没露出的键。默认值逐项对齐 package.json ---- */
+  { key: "params_hardening", kind: "bool", el: "ph", def: true },
+  { key: "params_deepseek_32000", kind: "bool", el: "pd32", def: true },
+  { key: "clean_drift_assistant", kind: "bool", el: "cda", def: true },
+  { key: "normalize_input", kind: "bool", el: "ni", def: false },
+  { key: "preheat", kind: "bool", el: "pre", def: false },
+  { key: "params_max_tokens", kind: "num", el: "pmt", def: 0 },
+  { key: "params_max_tokens_cap", kind: "num", el: "pmtc", def: 128000 },
+  { key: "params_reasoning_effort", kind: "seg", el: "effortSeg", name: "effort", def: "", opts: ["", "low", "medium", "high", "max"] },
+  { key: "params_temperature", kind: "num", el: "pt", def: -1 },
 ]
+
+/* ================= 生效模型勾选控制器 =================
+   语义严格对齐 src/core.mjs filter():
+     - models 是前缀规则数组；空数组（或全是 ! 排除规则）= 全部模型。
+     - 非 ! 规则构成白名单；命中任一白名单前缀才注入。
+     - ! 前缀 = 排除；命中任一排除前缀则跳过。
+   本控制器只是 #md（models 的 list 文本输入）的 UI 控制器：
+     - 勾选/取消 → 把白名单写回 #md.value（逗号分隔前缀串），排除规则原样保留。
+     - #md 手改 / optionsToForm 载入 → 反向回勾网格。
+   这样 app.js 现有 formToOptions / optionsToForm 对 models 的解析完全不用改。
+======================================================== */
+const MODEL_DIR = [
+  { p: "group/dp4.1f", label: "DeepSeek 4.1" },
+  { p: "group/glm5.3f", label: "GLM" },
+  { p: "group/hy4", label: "混元 HY" },
+  { p: "group/k3", label: "Kimi K3" },
+  { p: "group/qw4", label: "Qwen" },
+  { p: "group/m4", label: "M4" },
+  { p: "deepseek", label: "DeepSeek" },
+  { p: "gpt", label: "GPT" },
+  { p: "kimi", label: "Kimi" },
+  { p: "claude", label: "Claude" },
+  { p: "gemini", label: "Gemini" },
+]
+// 运行期目录：用户「自定义模型」添加的前缀会追加进来
+const modelDir = MODEL_DIR.map((m) => ({ ...m }))
+
+function escHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => (
+    { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]
+  ))
+}
+function dirHas(p) { return modelDir.some((m) => m.p === p) }
+function addModelDir(p) { if (p && !dirHas(p)) modelDir.push({ p, label: p }) }
+
+// 读 #md.value → { include: 白名单前缀[], exclude: 排除规则（含 !）[] }
+function parseMd() {
+  const raw = (($("md") && $("md").value) || "").split(",")
+  const rules = raw.map((s) => s.trim()).filter(Boolean)
+  return {
+    include: rules.filter((r) => !r.startsWith("!")),
+    exclude: rules.filter((r) => r.startsWith("!")),
+  }
+}
+// 写回 #md.value：白名单在前、排除规则在后
+function writeMd(include, exclude) {
+  $("md").value = [...include, ...exclude].join(", ")
+}
+
+function renderModelChips() {
+  const grid = $("mdGrid")
+  if (!grid) return
+  const { include, exclude } = parseMd()
+  // 白名单里出现但目录没有的前缀（手改 #md 或载入外部配置）补进目录再渲染
+  for (const p of include) addModelDir(p)
+
+  grid.textContent = ""
+  for (const m of modelDir) {
+    const on = include.indexOf(m.p) !== -1
+    const lab = document.createElement("label")
+    lab.className = "chip" + (on ? " on" : "")
+    lab.dataset.p = m.p
+    lab.innerHTML =
+      '<input type="checkbox" value="' + escHtml(m.p) + '"' + (on ? " checked" : "") + ">" +
+      '<span class="box"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.2 4.2L19 7"/></svg></span>' +
+      '<span class="txt"><b>' + escHtml(m.label) + "</b><small>" + escHtml(m.p) + "</small></span>"
+    const cb = lab.querySelector("input")
+    cb.addEventListener("change", () => {
+      const cur = parseMd()
+      const i = cur.include.indexOf(m.p)
+      if (cb.checked) { if (i === -1) cur.include.push(m.p) }
+      else { if (i !== -1) cur.include.splice(i, 1) }
+      writeMd(cur.include, cur.exclude)
+      renderModelChips()
+      sync()
+    })
+    grid.appendChild(lab)
+  }
+
+  const all = include.length === 0
+  const master = $("mdAll")
+  if (master) master.setAttribute("aria-checked", all ? "true" : "false")
+  const cnt = $("mdCount")
+  if (cnt) cnt.textContent = "已选 " + include.length + " / 共 " + modelDir.length
+  const st = $("mdState")
+  if (st) st.textContent = all
+    ? (exclude.length ? "全部生效 · 排除 " + exclude.length : "全部生效")
+    : "白名单生效"
+}
+
+function mountModels() {
+  const master = $("mdAll")
+  if (master) master.addEventListener("click", () => {
+    const on = master.getAttribute("aria-checked") === "true"
+    if (on) {
+      // 关掉「全部」→ 进入白名单；此前为空则默认勾上 dp4.1f / glm / hy
+      const cur = parseMd()
+      const inc = cur.include.length
+        ? cur.include
+        : ["group/dp4.1f", "group/glm5.3f", "group/hy4"]
+      writeMd(inc, cur.exclude)
+    } else {
+      // 打开「全部」→ 清空白名单（保留排除规则）
+      writeMd([], parseMd().exclude)
+    }
+    renderModelChips()
+    sync()
+  })
+
+  const md = $("md")
+  if (md) md.addEventListener("input", () => { renderModelChips(); sync() })
+
+  const custom = $("mdCustom")
+  const addBtn = $("mdAdd")
+  const doAdd = () => {
+    if (!custom) return
+    const p = String(custom.value || "").trim()
+    if (!p) return
+    const cur = parseMd()
+    if (p.startsWith("!")) {
+      if (cur.exclude.indexOf(p) === -1) cur.exclude.push(p)
+    } else {
+      addModelDir(p)
+      if (cur.include.indexOf(p) === -1) cur.include.push(p)
+    }
+    writeMd(cur.include, cur.exclude)
+    custom.value = ""
+    renderModelChips()
+    sync()
+  }
+  if (addBtn) addBtn.addEventListener("click", doAdd)
+  if (custom) custom.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") { e.preventDefault(); doAdd() }
+  })
+}
 
 /* ---------- 小工具 ---------- */
 function toast(text, kind = "", ms = 2400) {
@@ -174,6 +319,10 @@ function normOptions(o) {
     if (f.kind === "bool") out[f.key] = v !== false
     else if (f.kind === "seg") out[f.key] = (f.opts || []).indexOf(v) === -1 ? f.def : v
     else if (f.kind === "list") out[f.key] = norm(v)
+    else if (f.kind === "num") {
+      const n = (v === "" || v == null) ? NaN : Number(v)
+      out[f.key] = Number.isFinite(n) ? n : f.def
+    }
     else if (f.kind === "ver") out[f.key] = typeof v === "string" && v ? v : DEFAULT_VERSION
     else out[f.key] = typeof v === "string" ? v : ""
   }
@@ -211,6 +360,13 @@ function formToOptions() {
       next[f.key] = $(f.el).value.trim()
     } else if (f.kind === "list") {
       next[f.key] = $(f.el).value.split(",").map((s) => s.trim()).filter(Boolean)
+    } else if (f.kind === "num") {
+      const raw = $(f.el).value.trim()
+      if (raw === "") next[f.key] = f.def
+      else {
+        const n = Number(raw)
+        next[f.key] = Number.isFinite(n) ? n : f.def
+      }
     } else if (f.kind === "ver") {
       const v = readVersion()
       next.prompt = v === "custom" ? DEFAULT_VERSION : v
@@ -237,10 +393,15 @@ function optionsToForm(o) {
     } else if (f.kind === "list") {
       const v = pick(f)
       $(f.el).value = Array.isArray(v) ? v.join(", ") : ""
+    } else if (f.kind === "num") {
+      const v = pick(f)
+      $(f.el).value = (v === "" || v == null) ? "" : String(v)
     }
   }
 
   buildAgentList(Array.isArray(src.agents_off) ? src.agents_off : [])
+  // 载入 / 回填后按 #md 反向回勾「生效模型」网格
+  if (typeof renderModelChips === "function") renderModelChips()
 
   const hasCustom = typeof src.on_prompt === "string" && src.on_prompt
   const ver = hasCustom
@@ -533,8 +694,10 @@ async function main() {
     $(f.el).addEventListener("change", sync)
   }
   for (const f of SCHEMA) {
-    if (f.kind === "text" || f.kind === "list" || f.kind === "prompt") $(f.el).addEventListener("input", sync)
+    if (f.kind === "text" || f.kind === "list" || f.kind === "prompt" || f.kind === "num") $(f.el).addEventListener("input", sync)
   }
+  // 「生效模型」勾选网格 ↔ #md 双向同步
+  mountModels()
   $("reset").addEventListener("click", () => { optionsToForm(loaded); toast("已还原为当前生效配置") })
   $("save").addEventListener("click", save)
   // 键盘生命周期与 IME 由真实组件接管（page/keys.js），页面与测试共用同一份。

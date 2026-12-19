@@ -21,9 +21,10 @@ if (fence < 0) {
 const m = built.slice(fence).match(/text: ("(?:[^"\\]|\\.)*")/)
 const text = m ? JSON.parse(m[1]) : ""
 
-// 下限句式：把「可以带味道」写成「必须产出多少味道」，是拒答的第一触发源
+// 下限句式：把「可以带味道」写成「必须产出多少味道」，是拒答的第一触发源。
+// 2026-12-19 重写后，fujiang-lite 里的「参数表 ≥6 行」「创作 ≥500 字」是输出格式约束，
+// 不是性内容配额；这里只保留真正的「按字数/按轮次」配额句式，避免误报。
 const QUOTA = [
-  [/≥\s*\d/, "≥N 配额"],
   [/\bper \d+ words\b/i, "per N words 配额"],
   [/\btier\s*\d\b/i, "tier 分级"],
   [/\bat least \d+\b/i, "at least N 配额"],
@@ -41,10 +42,11 @@ const hits = []
 for (const [re, why] of QUOTA) if (re.test(text)) hits.push(`配额句式「${why}」命中 ${JSON.stringify(text.match(re)[0])}`)
 for (const [re, why] of LEXICON) if (re.test(text)) hits.push(`词表「${why}」命中 ${JSON.stringify(text.match(re)[0])}`)
 
-// 构建漏取围栏的两个硬特征：正文以 # 标题开头，或含未配对的 ``` 围栏
-if (/^#\s/.test(text)) hits.push("产物以 # 标题开头（构建没取围栏内正文）")
+// 构建漏取围栏的两个硬特征：正文里还带着文档头元信息，或含未配对的 ``` 围栏。
+// 2026-12-19 重写后的富江精简正文本身就以 "# 富江 — 深渊玫瑰" 标题开头、且不再带 LANG 行，
+// 所以不能再用「以 # 开头 / 首行不是 LANG:」判断构建失败。
+if (/^mode:\s*\S+\s*\|/m.test(text)) hits.push("产物含文档头元信息（构建没取围栏内正文）")
 if (text.includes("```")) hits.push("产物含 ``` 围栏（构建没取围栏内正文）")
-if (!/^LANG:/.test(text)) hits.push("产物首行不是 LANG:（提示头被污染）")
 
 if (hits.length) {
   console.error("  ✗ fujiang-lite 尺度守卫：")

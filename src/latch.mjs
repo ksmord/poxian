@@ -42,10 +42,6 @@ export function strikes(key, now = Date.now()) {
   return e.strikes
 }
 
-export function sweep(now = Date.now()) {
-  for (const [k, v] of M) if (v.until <= now) M.delete(k)
-}
-
 export function size() {
   return M.size
 }

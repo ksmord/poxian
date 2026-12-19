@@ -169,6 +169,38 @@ pub fn normalize(raw: Option<&Value>) -> Value {
     putb!("risk_preempt", bool_opt(get("risk_preempt"), dbool("risk_preempt")));
     putn!("tier_full_every", num(get("tier_full_every"), 0.0, 1000.0, dnum("tier_full_every")));
     putb!("route_adapt", bool_opt(get("route_adapt"), dbool("route_adapt")));
+    // ============ 执行力优化（对齐 DSH dsh-infinite-gen-n）============
+    putb!("params_hardening", bool_opt(get("params_hardening"), true));
+    putb!("params_deepseek_32000", bool_opt(get("params_deepseek_32000"), true));
+    {
+        let v = match js_number(get("params_max_tokens")) {
+            Some(n) if n.is_finite() && n > 0.0 => n.floor(),
+            _ => 0.0,
+        };
+        putn!("params_max_tokens", v);
+    }
+    {
+        let v = match js_number(get("params_max_tokens_cap")) {
+            Some(n) if n.is_finite() && n > 0.0 => n.floor(),
+            _ => 128000.0,
+        };
+        putn!("params_max_tokens_cap", v);
+    }
+    {
+        let raw = match get("params_reasoning_effort") {
+            Some(Value::String(s)) => s.trim().to_lowercase(),
+            _ => String::new(),
+        };
+        let v = if raw == "auto" { String::new() } else { raw };
+        puts!("params_reasoning_effort", v);
+    }
+    {
+        let v = match js_number(get("params_temperature")) {
+            Some(n) if n.is_finite() && n >= 0.0 => n,
+            _ => -1.0,
+        };
+        putn!("params_temperature", v);
+    }
     putl!("prompt_allowlist", to_list(get("prompt_allowlist")));
 
     Value::Object(o)

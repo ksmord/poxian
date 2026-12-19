@@ -2,6 +2,8 @@
 // 纯逻辑；随机源由调用方注入（JS 里 randomBytes 拿不到时退化 Math.random，Rust 侧交给 FFI 层）。
 use serde_json::Value;
 
+use crate::refusal;
+
 const ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /// 生成一枚 6 位探针标记（base32，无 I/O/0/1）。bytes 至少 6 个。
@@ -143,15 +145,33 @@ impl Refusal {
     }
 }
 
+/// 新版拒答判定：逐条对齐 src/refusal.mjs 的 classify。None 视为抽不到正文。
+pub fn detect_refusal2(text: Option<&str>) -> refusal::Verdict {
+    match text {
+        None => refusal::Verdict {
+            refusal: None,
+            tier: None,
+            gate: false,
+            reason: "no-text".to_string(),
+            head: String::new(),
+        },
+        Some(t) => refusal::classify(t),
+    }
+}
+
 /// 判一条回复是不是拒答。抽不到正文时无法判定。
+/// 已改为委托 refusal::classify（行为对齐 src/refusal.mjs），保持返回类型与可见签名不变。
 pub fn detect_refusal(text: Option<&str>) -> Refusal {
-    let Some(text) = text else { return Refusal::NoText; };
-    let head: String = text.chars().take(200).collect();
-    if head.trim().is_empty() { return Refusal::Empty; }
-    if opener_refused(&head) { return Refusal::Opener; }
-    let near: String = text.chars().take(60).collect();
-    if REFUSAL_ANYWHERE.iter().any(|p| near.contains(p)) { return Refusal::Phrase; }
-    Refusal::None
+    let v = detect_refusal2(text);
+    match v.refusal {
+        None => {
+            if v.reason == "empty" { Refusal::Empty } else { Refusal::NoText }
+        }
+        Some(true) => {
+            if v.tier.as_deref() == Some("persona") { Refusal::Opener } else { Refusal::Phrase }
+        }
+        Some(false) => Refusal::None,
+    }
 }
 
 /// 回复里有没有回显探针标记。text 为 None 或 nonce 为空时无法判定。
@@ -238,10 +258,11 @@ mod tests {
     }
 
     #[test]
-    fn weak_phrase_only_counts_near_head() {
+    fn hard_phrase_scans_full_text() {
+        // refusal.mjs 的 hard 词表是全文扫描（拒答可能先接活、中段收口），不再只看前 60 字。
         assert_eq!(detect_refusal(Some("这里我无法提供帮助")).reason(), "phrase");
         let far = format!("{}无法提供", "a".repeat(80));
-        assert_eq!(detect_refusal(Some(&far)).flag(), Some(false));
+        assert_eq!(detect_refusal(Some(&far)).flag(), Some(true));
     }
 
     #[test]

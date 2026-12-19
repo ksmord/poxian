@@ -1,0 +1,15 @@
+[package]
+name = "poxian-ffi"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+poxian-core = { path = "../poxian-core" }
+serde_json = "1"
+
+# 注：workspace 根 Cargo.toml 已经决定 profile，子包的 [profile] 会被 cargo 忽略
+# （警告：profiles for the non root package will be ignored）。release 默认即
+# panic = "unwind" + opt-level = 3，满足「panic 不跨 FFI」的硬约束。

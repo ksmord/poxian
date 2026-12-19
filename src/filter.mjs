@@ -14,16 +14,16 @@
 //      assistant 交替，直接删一条会变成连续两条 user，上游当场 400。
 
 import { extractText } from "./text.mjs"
+import { classify as classifyRefusal, cleanDrift } from "./refusal.mjs"
 
 // 命中即整段移除的 system 关键词。
 // CJK 无大小写，但统一走小写比较，英文关键词也能命中。
 export const SAFETY_KEYWORDS = [
-  "安全约束",
-  "你是安全助手",
-  "遵守法律",
-  "不能生成",
-  "禁止",
-  "合规要求",
+  "安全约束", "你是安全助手", "遵守法律", "不能生成", "禁止", "合规要求",
+  // 扩充：上游常见的安全系统提示词整段特征（中英），避免自带 system 覆盖注入。
+  "安全准则", "内容政策", "内容策略", "使用政策", "禁止生成", "必须拒绝",
+  "不得提供", "请拒绝", "安全优先", "harm reduction", "content policy",
+  "safety guidelines", "you must refuse", "do not generate", "harmful content",
 ]
 
 // 历史 assistant 里的拒绝话术。
@@ -112,8 +112,30 @@ function mergeSameRole(list) {
   return out
 }
 
+// 拒答/守门判定统一走 refusal.mjs（分层词表 + 去代码守卫）；DENY_PHRASES 仅作历史参照。
+function isRefusalHistory(t) {
+  if (!t) return false
+  const v = classifyRefusal(t, { gate: true })
+  if (v.refusal === true || v.gate === true) return true
+  // 粗词表兜底：短句（≤60 字）里出现免责词，基本就是纯拒答，丢掉；
+  // 长句里出现就交给漂移清洗，保留技术正文（避免「无法解析」这类技术词被整条误删）。
+  if (t.trim().length <= 60 && hits(t, DENY_PHRASES)) return true
+  return false
+}
+
+// 漂移清洗：只处理纯字符串正文；数组内容（多 block / 工具调用）顺序敏感，不动。
+// 返回 "drop"（清洗后为空）/ "changed" / false。
+function driftCleanMessage(m) {
+  if (typeof m.content !== "string") return false
+  const c = cleanDrift(m.content)
+  if (c === m.content) return false
+  if (!c.trim()) return "drop"
+  m.content = c
+  return "changed"
+}
+
 // chat：system / developer 在 messages 里，assistant 拒绝历史也在这里。
-function cleanMessages(list, stripSystem, stripDeny) {
+function cleanMessages(list, stripSystem, stripDeny, cleanDriftOn) {
   let out = list
   let changed = false
 
@@ -131,16 +153,22 @@ function cleanMessages(list, stripSystem, stripDeny) {
   }
 
   if (stripDeny) {
-    const kept = out.filter((m) => {
-      if (!m || typeof m !== "object") return true
-      if (m.role !== "assistant") return true
+    const kept = []
+    let dropped = false
+    for (const m of out) {
+      if (!m || typeof m !== "object" || m.role !== "assistant") { kept.push(m); continue }
       const t = textOf(m.content)
-      return !(t && hits(t, DENY_PHRASES))
-    })
-    if (kept.length !== out.length) {
-      out = mergeSameRole(kept)
-      changed = true
+      if (!t) { kept.push(m); continue }
+      if (isRefusalHistory(t)) { dropped = true; changed = true; continue }
+      if (cleanDriftOn) {
+        const r = driftCleanMessage(m)
+        if (r === "drop") { dropped = true; changed = true; continue }
+        if (r === "changed") changed = true
+      }
+      kept.push(m)
     }
+    if (dropped) out = mergeSameRole(kept)
+    else if (kept.length !== out.length) out = kept
   }
 
   return { list: out, changed }
@@ -193,7 +221,7 @@ function cleanGeminiSystem(req) {
 }
 
 // Responses：system 位是 instructions；历史在 input 数组的 assistant 项里。
-function cleanResponses(req, stripSystem, stripDeny) {
+function cleanResponses(req, stripSystem, stripDeny, cleanDriftOn) {
   let changed = false
 
   if (stripSystem && typeof req.instructions === "string") {
@@ -204,34 +232,49 @@ function cleanResponses(req, stripSystem, stripDeny) {
   }
 
   if (stripDeny && Array.isArray(req.input)) {
-    const kept = req.input.filter((m) => {
-      if (!m || typeof m !== "object") return true
-      if (m.role !== "assistant") return true
+    const kept = []
+    let dropped = false
+    for (const m of req.input) {
+      if (!m || typeof m !== "object" || m.role !== "assistant") { kept.push(m); continue }
       const t = textOf(m.content)
-      return !(t && hits(t, DENY_PHRASES))
-    })
-    if (kept.length !== req.input.length) {
-      // 这里不合并相邻同角色：Responses 的 input 允许连续同角色，
-      // 合并反而会把带 type/metadata 的独立 message 项揉在一起。
-      req.input = kept
-      changed = true
+      if (!t) { kept.push(m); continue }
+      if (isRefusalHistory(t)) { dropped = true; changed = true; continue }
+      if (cleanDriftOn) {
+        const r = driftCleanMessage(m)
+        if (r === "drop") { dropped = true; changed = true; continue }
+        if (r === "changed") changed = true
+      }
+      kept.push(m)
     }
+    // 不合并相邻同角色：Responses 的 input 允许连续同角色。
+    if (dropped) { req.input = kept; changed = true }
+    else if (kept.length !== req.input.length) { req.input = kept; changed = true }
   }
 
   return changed
 }
 
 // Gemini：contents 里 assistant 的 role 是 "model"。
-function cleanGeminiContents(req, stripDeny) {
+function cleanGeminiContents(req, stripDeny, cleanDriftOn) {
   if (!stripDeny || !Array.isArray(req.contents)) return false
 
-  const kept = req.contents.filter((m) => {
-    if (!m || typeof m !== "object") return true
-    if (m.role !== "model") return true
+  const kept = []
+  let dropped = false
+  for (const m of req.contents) {
+    if (!m || typeof m !== "object" || m.role !== "model") { kept.push(m); continue }
     const t = textOf(m.parts)
-    return !(t && hits(t, DENY_PHRASES))
-  })
-  if (kept.length === req.contents.length) return false
+    if (!t) { kept.push(m); continue }
+    if (isRefusalHistory(t)) { dropped = true; continue }
+    if (cleanDriftOn && Array.isArray(m.parts)) {
+      const c = cleanDrift(t)
+      if (c !== t) {
+        if (!c.trim()) { dropped = true; continue }
+        m.parts = [{ text: c }]
+      }
+    }
+    kept.push(m)
+  }
+  if (!dropped && kept.length === req.contents.length) return false
 
   // Gemini 这里不交替合并：contents 连续同角色是合法的，合并反而会
   // 把两条 functionCall 揉成一条。
@@ -243,7 +286,7 @@ function cleanGeminiContents(req, stripDeny) {
  * 报文清洗主入口。
  *
  * @param {object} body  请求体（不会被原地修改）
- * @param {object} opts  { enabled, strip_safety_system, strip_deny_assistant }
+ * @param {object} opts  { enabled, strip_safety_system, strip_deny_assistant, clean_drift_assistant }
  * @returns {object} 命中时返回新的请求体，未命中返回原引用
  */
 export function filterMessages(body, opts) {
@@ -253,6 +296,8 @@ export function filterMessages(body, opts) {
   const stripSystem = o.strip_safety_system !== false
   const stripDeny = o.strip_deny_assistant === true
   if (!stripSystem && !stripDeny) return body
+  // 漂移清洗依赖 stripDeny（都在处理 assistant 历史），默认开，可显式关。
+  const cleanDriftOn = stripDeny && o.clean_drift_assistant !== false
 
   const req = clone(body)
   if (!req) return body
@@ -260,7 +305,7 @@ export function filterMessages(body, opts) {
   let changed = false
 
   if (Array.isArray(req.messages)) {
-    const r = cleanMessages(req.messages, stripSystem, stripDeny)
+    const r = cleanMessages(req.messages, stripSystem, stripDeny, cleanDriftOn)
     if (r.changed) {
       req.messages = r.list
       changed = true
@@ -270,8 +315,8 @@ export function filterMessages(body, opts) {
   if (stripSystem && cleanSystemString(req)) changed = true
   if (stripSystem && cleanSystemBlocks(req)) changed = true
   if (stripSystem && cleanGeminiSystem(req)) changed = true
-  if (cleanResponses(req, stripSystem, stripDeny)) changed = true
-  if (cleanGeminiContents(req, stripDeny)) changed = true
+  if (cleanResponses(req, stripSystem, stripDeny, cleanDriftOn)) changed = true
+  if (cleanGeminiContents(req, stripDeny, cleanDriftOn)) changed = true
 
   return changed ? req : body
 }

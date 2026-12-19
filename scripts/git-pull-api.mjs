@@ -8,7 +8,6 @@ import { execFileSync } from "node:child_process"
 import { writeFileSync, mkdirSync, existsSync } from "node:fs"
 import path from "node:path"
 import zlib from "node:zlib"
-import crypto from "node:crypto"
 
 const argv = process.argv.slice(2)
 const repoIdx = argv.indexOf("--repo")

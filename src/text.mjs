@@ -18,8 +18,3 @@ export function extractText(v) {
   }
   return null
 }
-
-export function isBlank(v) {
-  const t = extractText(v)
-  return t === null || t.trim() === ""
-}

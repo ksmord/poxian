@@ -51,11 +51,13 @@ const ELSEWHERE = [
   // 路由适配：默认 false，会覆盖用户手配的 prompt。属「配置文件里改」的实验档，
   // 页面不放开关——误点一次就把人格换成统计推荐的那份，比多花 token 更难查。
   "route_adapt",
+  // 冷启动预热的自定义文本：高级配置项，页面只放 preheat 开关，文本走配置文件。
+  "preheat_text",
 ]
 const missing = [...used].filter((k) => !keys.includes(k) && !ELSEWHERE.includes(k))
 const extra = keys.filter((k) => !used.has(k))
 const ids = new Set([...html.matchAll(/id="([^"]+)"/g)].map((m) => m[1]))
-const els = [...src.matchAll(/el:\s*"([^"]+)"/g)].map((m) => m[1])
+const els = [...src.matchAll(/\bel:\s*"([^"]+)"/g)].map((m) => m[1])
 const missEl = els.filter((e) => !ids.has(e))
 
 console.log("\nmissing in page:", missing.length ? missing.join(", ") : "none")
@@ -80,7 +82,8 @@ const pairs = [
   [{ agents_off: [] }, {}],
   [{ handshake_model: "" }, {}],
   [{ enabled: true, cache: true }, {}],
-  [{ models: [] }, {}],
+  // 显式写出默认排除表，应与不写等价（models: [] 是「全部模型」，语义不同，不能当默认）
+  [{ models: ["!gpt", "!kimi"] }, {}],
   // override_mode 默认 replace：不写就等于 replace，否则页面一打开就脏
   [{ override_mode: "replace" }, {}],
   // 报文清洗三键：默认值必须被视为「等价于不写」，否则页面一打开就显示脏
